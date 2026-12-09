@@ -8,6 +8,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('groups', 'pages::groups.index')->name('groups.index');
     Route::livewire('groups/{group}', 'pages::groups.show')->name('groups.show');
 
+    Route::livewire('game-nights', 'pages::game-nights.index')->name('game-nights.index');
+    Route::livewire('groups/{group}/game-nights/create', 'pages::game-nights.create')->name('game-nights.create');
+    Route::livewire('game-nights/{gameNight}', 'pages::game-nights.show')->name('game-nights.show');
+    Route::livewire('game-nights/{gameNight}/edit', 'pages::game-nights.edit')->name('game-nights.edit');
+
     Route::view('dashboard', 'dashboard')->name('dashboard');
 });
 

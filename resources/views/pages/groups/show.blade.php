@@ -127,6 +127,14 @@ new #[Title('Gaming group')] class extends Component {
         @endif
     </div>
 
+    <flux:card class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <flux:heading size="lg" level="2">{{ __('Make time for game night') }}</flux:heading>
+            <flux:text>{{ __('Plan an evening or set up a repeating schedule for your group.') }}</flux:text>
+        </div>
+        <flux:button :href="route('game-nights.create', $this->group)" wire:navigate variant="primary">{{ __('Plan a game night') }}</flux:button>
+    </flux:card>
+
     <div class="grid items-start gap-8 lg:grid-cols-3">
         <flux:card class="space-y-5 lg:col-span-2">
             <div>

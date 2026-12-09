@@ -18,6 +18,9 @@
                     <flux:sidebar.item :href="route('groups.index')" :current="request()->routeIs('groups.*')" wire:navigate>
                         {{ __('Groups') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="calendar-days" :href="route('game-nights.index')" :current="request()->routeIs('game-nights.*')" wire:navigate>
+                        {{ __('Game nights') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

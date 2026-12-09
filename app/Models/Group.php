@@ -21,6 +21,12 @@ class Group extends Model
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /** @return HasMany<GameNight, $this> */
+    public function gameNights(): HasMany
+    {
+        return $this->hasMany(GameNight::class);
+    }
+
     /** @return HasMany<GroupMembership, $this> */
     public function memberships(): HasMany
     {

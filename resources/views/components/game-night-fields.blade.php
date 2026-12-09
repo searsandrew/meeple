@@ -1,0 +1,28 @@
+@props(['future' => false])
+
+<div class="space-y-5">
+    <flux:input wire:model="form.title" :label="__('Game night title')" placeholder="{{ __('Third Saturday games') }}" maxlength="150" required />
+    <flux:textarea wire:model="form.description" :label="__('Description (optional)')" rows="3" maxlength="5000" />
+    <flux:input wire:model="form.location" :label="__('Location')" maxlength="255" required />
+    <flux:textarea wire:model="form.games" :label="__('Games (optional)')" :description="__('List the games you have in mind, one per line. You can decide later.')" rows="3" maxlength="2000" />
+
+    @unless ($future)
+        <flux:date-picker wire:model.live="form.date" :label="__('Date')" selectable-header with-today />
+    @else
+        <flux:callout>
+            <flux:callout.text>{{ __('This updates shared details and local times on this and future dates. Existing dates stay in place; customized and canceled dates are preserved. To move a date, edit that date individually.') }}</flux:callout.text>
+        </flux:callout>
+    @endunless
+
+    <div class="grid gap-5 sm:grid-cols-2">
+        <flux:time-picker wire:model="form.startTime" :label="__('Start time')" />
+        <flux:time-picker wire:model="form.endTime" :label="__('End time')" />
+    </div>
+    <flux:checkbox wire:model="form.endsNextDay" :label="__('Ends the next day')" />
+    <flux:select wire:model="form.timezone" :label="__('Event timezone')" variant="listbox" searchable>
+        @foreach (DateTimeZone::listIdentifiers() as $timezone)
+            <flux:select.option :value="$timezone" wire:key="timezone-{{ $timezone }}">{{ str_replace('_', ' ', $timezone) }}</flux:select.option>
+        @endforeach
+    </flux:select>
+    <flux:input wire:model="form.capacity" :label="__('Total seats, including you')" :description="__('One seat is reserved for you as the host.')" type="number" min="1" max="100" required />
+</div>

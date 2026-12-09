@@ -1,0 +1,137 @@
+<?php
+
+use App\Actions\GameNightSchedule;
+use App\Models\GameNight;
+use Flux\Flux;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+
+new #[Title('Game night')] class extends Component {
+    #[Locked]
+    public int $gameNightId;
+    public string $scope = 'single';
+
+    public function mount(GameNight $gameNight): void
+    {
+        $this->authorize('view', $gameNight);
+        $this->gameNightId = $gameNight->id;
+    }
+
+    #[Computed]
+    public function gameNight(): GameNight
+    {
+        $gameNight = GameNight::query()->with(['group', 'host', 'series'])->findOrFail($this->gameNightId);
+        $this->authorize('view', $gameNight);
+
+        return $gameNight;
+    }
+
+    /** @return Collection<int, GameNight> */
+    #[Computed]
+    public function seriesDates(): Collection
+    {
+        $gameNight = $this->gameNight;
+
+        return $gameNight->series_id
+            ? GameNight::query()->where('series_id', $gameNight->series_id)->orderBy('scheduled_date')->get()
+            : new Collection;
+    }
+
+    public function cancel(GameNightSchedule $schedule): void
+    {
+        $schedule->cancel($this->gameNight, Auth::user(), $this->scope);
+        unset($this->gameNight, $this->seriesDates);
+        Flux::toast(text: __('Game night canceled.'));
+    }
+}; ?>
+
+<section class="mx-auto flex w-full max-w-5xl flex-col gap-6">
+    <flux:breadcrumbs>
+        <flux:breadcrumbs.item :href="route('game-nights.index')" wire:navigate>{{ __('Game nights') }}</flux:breadcrumbs.item>
+        <flux:breadcrumbs.item :href="route('groups.show', $this->gameNight->group)" wire:navigate>{{ $this->gameNight->group->name }}</flux:breadcrumbs.item>
+        <flux:breadcrumbs.item>{{ $this->gameNight->title }}</flux:breadcrumbs.item>
+    </flux:breadcrumbs>
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-2">
+            <flux:heading size="xl" level="1">{{ $this->gameNight->title }}</flux:heading>
+            <flux:text>{{ __('Hosted by :name', ['name' => $this->gameNight->host->name]) }}</flux:text>
+            @if ($this->gameNight->canceled_at)
+                <flux:badge color="red">{{ __('Canceled') }}</flux:badge>
+            @elseif ($this->gameNight->is_exception)
+                <flux:badge color="amber">{{ __('Customized date') }}</flux:badge>
+            @endif
+        </div>
+        @can('update', $this->gameNight)
+            <flux:button :href="route('game-nights.edit', $this->gameNight)" wire:navigate>{{ __('Edit game night') }}</flux:button>
+        @endcan
+    </div>
+    @if ($this->gameNight->canceled_at)
+        <flux:callout color="red"><flux:callout.text>{{ __('This game night has been canceled. Other dates remain scheduled unless they are also marked canceled.') }}</flux:callout.text></flux:callout>
+    @endif
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <flux:card class="space-y-5 lg:col-span-2">
+            <div>
+                <flux:heading>{{ __('When') }}</flux:heading>
+                <flux:text>{{ $this->gameNight->starts_at->setTimezone($this->gameNight->timezone)->format('l, F j, Y · g:i A') }}</flux:text>
+                <flux:text>{{ __('Until') }} {{ $this->gameNight->ends_at->setTimezone($this->gameNight->timezone)->format('D, M j · g:i A') }} · {{ $this->gameNight->timezone }}</flux:text>
+            </div>
+            <div>
+                <flux:heading>{{ __('Where') }}</flux:heading>
+                <flux:text class="break-words">{{ $this->gameNight->location }}</flux:text>
+            </div>
+            <div>
+                <flux:heading>{{ __('Seats') }}</flux:heading>
+                <flux:text>{{ __(':total total · 1 reserved for the host · :remaining for guests', ['total' => $this->gameNight->capacity, 'remaining' => $this->gameNight->capacity - 1]) }}</flux:text>
+            </div>
+            @if ($this->gameNight->games)
+                <div>
+                    <flux:heading>{{ __('Games on the table') }}</flux:heading>
+                    <flux:text class="whitespace-pre-line break-words">{{ $this->gameNight->games }}</flux:text>
+                </div>
+            @endif
+            @if ($this->gameNight->description)
+                <div>
+                    <flux:heading>{{ __('About this game night') }}</flux:heading>
+                    <flux:text class="whitespace-pre-line break-words">{{ $this->gameNight->description }}</flux:text>
+                </div>
+            @endif
+        </flux:card>
+        @can('update', $this->gameNight)
+            <flux:card class="space-y-4">
+                <flux:heading level="2">{{ __('Cancel game night') }}</flux:heading>
+                <flux:text>{{ __('Canceled dates stay on the schedule with a clear label.') }}</flux:text>
+                @if ($this->gameNight->series_id)
+                    <flux:select wire:model="scope" :label="__('Cancel')">
+                        <flux:select.option value="single">{{ __('Only this date') }}</flux:select.option>
+                        <flux:select.option value="future">{{ __('This and future dates') }}</flux:select.option>
+                    </flux:select>
+                    <flux:text>{{ __('Canceling future dates also cancels customized future occurrences in this series.') }}</flux:text>
+                @endif
+                <flux:error name="scope" />
+                <flux:button wire:click="cancel" wire:confirm="{{ __('Cancel the selected game night dates?') }}" variant="danger" class="w-full">{{ __('Cancel selected dates') }}</flux:button>
+            </flux:card>
+        @endcan
+    </div>
+    @if ($this->gameNight->series_id)
+        <flux:card class="space-y-4">
+            <flux:heading size="lg" level="2">{{ __('Dates in this series') }}</flux:heading>
+            <flux:text>{{ __('Open any occurrence to edit or cancel that date independently.') }}</flux:text>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach ($this->seriesDates as $occurrence)
+                    <div wire:key="series-date-{{ $occurrence->id }}" class="flex flex-wrap items-center gap-2">
+                        <flux:link :href="route('game-nights.show', $occurrence)" wire:navigate>{{ $occurrence->starts_at->setTimezone($occurrence->timezone)->format('M j, Y · g:i A') }}</flux:link>
+                        @if ($occurrence->canceled_at)
+                            <flux:badge size="sm" color="red">{{ __('Canceled') }}</flux:badge>
+                        @elseif ($occurrence->is_exception)
+                            <flux:badge size="sm">{{ __('Customized') }}</flux:badge>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </flux:card>
+    @endif
+</section>

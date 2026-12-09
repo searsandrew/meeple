@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Models;
+
+use Carbon\CarbonImmutable;
+use Database\Factories\GameNightFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable $ends_at
+ * @property CarbonImmutable|null $canceled_at
+ */
+#[Fillable(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'scheduled_date', 'is_exception', 'canceled_at'])]
+class GameNight extends Model
+{
+    /** @use HasFactory<GameNightFactory> */
+    use HasFactory;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'starts_at' => 'immutable_datetime',
+            'ends_at' => 'immutable_datetime',
+            'canceled_at' => 'immutable_datetime',
+            'is_exception' => 'boolean',
+            'capacity' => 'integer',
+        ];
+    }
+
+    /** @return BelongsTo<Group, $this> */
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function host(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'host_id');
+    }
+
+    /** @return BelongsTo<GameNightSeries, $this> */
+    public function series(): BelongsTo
+    {
+        return $this->belongsTo(GameNightSeries::class, 'series_id');
+    }
+
+    /** @param Builder<GameNight> $query */
+    #[Scope]
+    protected function visibleTo(Builder $query, User $user): void
+    {
+        $query->whereHas('group', function (Builder $query) use ($user): void {
+            $query->where('owner_id', $user->id)->orWhereHas('memberships', function (Builder $query) use ($user): void {
+                $query->whereBelongsTo($user)->whereNotNull('accepted_at');
+            });
+        });
+    }
+}
