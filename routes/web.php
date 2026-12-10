@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\GameNightCalendarController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
@@ -11,6 +12,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('game-nights', 'pages::game-nights.index')->name('game-nights.index');
     Route::livewire('groups/{group}/game-nights/create', 'pages::game-nights.create')->name('game-nights.create');
     Route::livewire('game-nights/{gameNight}', 'pages::game-nights.show')->name('game-nights.show');
+    Route::get('game-nights/{gameNight}/calendar', GameNightCalendarController::class)->name('game-nights.calendar');
     Route::livewire('game-nights/{gameNight}/edit', 'pages::game-nights.edit')->name('game-nights.edit');
 
     Route::view('dashboard', 'dashboard')->name('dashboard');

@@ -260,7 +260,7 @@ test('capacity increases offer additional seats to waiting guests', function () 
 
     $this->assertDatabaseHas('game_night_invitations', ['id' => $first->id, 'status' => 'offered']);
     $this->assertDatabaseHas('game_night_invitations', ['id' => $second->id, 'status' => 'offered']);
-    Notification::assertCount(2);
+    Notification::assertSentTimes(WaitlistSeatOffered::class, 2);
 });
 
 test('capacity cannot shrink below confirmed guests or outstanding offers', function (RsvpStatus $status) {
@@ -284,7 +284,7 @@ test('canceling a date invalidates its offers and sends no more seat offers', fu
 
     $this->assertDatabaseHas('game_night_invitations', ['id' => $offered->id, 'status' => 'expired']);
     $this->assertDatabaseHas('game_night_invitations', ['id' => $next->id, 'status' => 'waitlisted']);
-    Notification::assertNothingSent();
+    Notification::assertSentTimes(WaitlistSeatOffered::class, 0);
 });
 
 test('uninvited members and hosts cannot RSVP', function (string $role) {

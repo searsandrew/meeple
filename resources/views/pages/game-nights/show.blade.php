@@ -66,9 +66,12 @@ new #[Title('Game night')] class extends Component {
                 <flux:badge color="amber">{{ __('Customized date') }}</flux:badge>
             @endif
         </div>
-        @can('update', $this->gameNight)
-            <flux:button :href="route('game-nights.edit', $this->gameNight)" wire:navigate>{{ __('Edit game night') }}</flux:button>
-        @endcan
+        <div class="flex flex-wrap gap-2">
+            <flux:button :href="route('game-nights.calendar', $this->gameNight)">{{ __('Save to calendar') }}</flux:button>
+            @can('update', $this->gameNight)
+                <flux:button :href="route('game-nights.edit', $this->gameNight)" wire:navigate>{{ __('Edit game night') }}</flux:button>
+            @endcan
+        </div>
     </div>
     @if ($this->gameNight->canceled_at)
         <flux:callout color="red"><flux:callout.text>{{ __('This game night has been canceled. Other dates remain scheduled unless they are also marked canceled.') }}</flux:callout.text></flux:callout>

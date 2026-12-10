@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\GameNightAttendance;
+use App\Actions\SendGameNightReminders;
 use App\Models\GameNight;
 use App\Models\RsvpStatus;
 use Illuminate\Foundation\Inspiring;
@@ -17,3 +18,10 @@ Artisan::command('game-nights:process-waitlists', function (GameNightAttendance 
 })->purpose('Expire seat offers and offer open seats to the next eligible guests');
 
 Schedule::command('game-nights:process-waitlists')->everyMinute()->withoutOverlapping();
+
+Artisan::command('game-nights:send-reminders', function (SendGameNightReminders $reminders): void {
+    GameNight::query()->whereNull('canceled_at')->where('starts_at', '>', now())->where('starts_at', '<=', now()->addHours(24))
+        ->eachById(fn (GameNight $gameNight) => $reminders->send($gameNight));
+})->purpose('Queue 24-hour reminders for hosts and confirmed attendees');
+
+Schedule::command('game-nights:send-reminders')->everyMinute()->withoutOverlapping();

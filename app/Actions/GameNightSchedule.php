@@ -17,7 +17,10 @@ use Illuminate\Validation\ValidationException;
  */
 class GameNightSchedule
 {
-    public function __construct(private GameNightAttendance $attendance) {}
+    public function __construct(
+        private GameNightAttendance $attendance,
+        private NotifyGameNightChanges $notifications,
+    ) {}
 
     /**
      * @param  GameNightData  $data
@@ -100,11 +103,14 @@ class GameNightSchedule
 
             if ($scope === 'single') {
                 $this->attendance->checkCapacity($gameNight, $data['capacity']);
-                $gameNight->update([
+                $changed = $this->saveEvent($gameNight, [
                     ...$this->attributes($data, $data['date']),
                     'is_exception' => $gameNight->series_id !== null,
                 ]);
                 $this->attendance->reconcile($gameNight);
+                if ($changed) {
+                    $this->notifications->send([$gameNight], canceled: false);
+                }
 
                 return;
             }
@@ -114,12 +120,16 @@ class GameNightSchedule
                     $query->where('is_exception', false)->orWhereKey($gameNight->id);
                 })->orderBy('id')->lockForUpdate()->get();
 
+            $changedEvents = [];
             foreach ($events as $event) {
                 $this->attendance->checkCapacity($event, $data['capacity']);
                 $date = $event->starts_at->setTimezone($event->timezone)->toDateString();
-                $event->update($this->attributes($data, $date));
+                if ($this->saveEvent($event, $this->attributes($data, $date))) {
+                    $changedEvents[] = $event;
+                }
                 $this->attendance->reconcile($event);
             }
+            $this->notifications->send($changedEvents, canceled: false);
         });
     }
 
@@ -131,8 +141,9 @@ class GameNightSchedule
             $this->validateScope($gameNight, $scope);
 
             if ($scope === 'single') {
-                $gameNight->update(['canceled_at' => now(), 'is_exception' => $gameNight->series_id !== null]);
+                $this->saveEvent($gameNight, ['canceled_at' => now(), 'is_exception' => $gameNight->series_id !== null]);
                 $this->attendance->reconcile($gameNight);
+                $this->notifications->send([$gameNight], canceled: true);
 
                 return;
             }
@@ -140,10 +151,24 @@ class GameNightSchedule
             $events = $this->following($gameNight)->whereNull('canceled_at')->where('starts_at', '>', now())
                 ->orderBy('id')->lockForUpdate()->get();
             foreach ($events as $event) {
-                $event->update(['canceled_at' => now()]);
+                $this->saveEvent($event, ['canceled_at' => now()]);
                 $this->attendance->reconcile($event);
             }
+            $this->notifications->send(array_values($events->all()), canceled: true);
         });
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function saveEvent(GameNight $event, array $attributes): bool
+    {
+        $event->fill($attributes);
+        $changed = $event->isDirty(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'canceled_at']);
+        if ($changed) {
+            $event->calendar_sequence++;
+        }
+        $event->save();
+
+        return $changed;
     }
 
     private function lockGameNight(GameNight $gameNight): GameNight

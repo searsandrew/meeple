@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * @property CarbonImmutable $starts_at
@@ -20,8 +21,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'scheduled_date', 'is_exception', 'canceled_at'])]
 class GameNight extends Model
 {
+    /** @var array<string, mixed> */
+    protected $attributes = ['calendar_sequence' => 0];
+
     /** @use HasFactory<GameNightFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::creating(function (GameNight $gameNight): void {
+            $gameNight->calendar_uid = Str::uuid()->toString();
+        });
+    }
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -32,7 +43,14 @@ class GameNight extends Model
             'canceled_at' => 'immutable_datetime',
             'is_exception' => 'boolean',
             'capacity' => 'integer',
+            'calendar_sequence' => 'integer',
         ];
+    }
+
+    /** @return HasMany<GameNightReminder, $this> */
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(GameNightReminder::class);
     }
 
     /** @return HasMany<GameNightInvitation, $this> */

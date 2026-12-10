@@ -2,6 +2,8 @@
 
 namespace App\Notifications;
 
+use App\Actions\BuildGameNightCalendar;
+use App\Models\GameNight;
 use App\Models\GameNightInvitation;
 use App\Models\RsvpStatus;
 use App\Models\User;
@@ -57,6 +59,7 @@ class GameNightInvited extends Notification implements ShouldQueue
 
         return $message->action(__('Choose your dates and RSVP'), $invitations->count() === 1
             ? route('game-nights.show', $invitations->first()->game_night_id) : route('game-nights.index'))
+            ->attachData((new BuildGameNightCalendar)->build($invitations->map(fn (GameNightInvitation $invitation): GameNight => $invitation->gameNight)), 'game-nights.ics', ['mime' => 'text/calendar; charset=UTF-8'])
             ->line(__('Sign in to reserve a seat. Each date has its own RSVP, and full nights have a waitlist.'));
     }
 }

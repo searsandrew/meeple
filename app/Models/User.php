@@ -17,6 +17,8 @@ use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
+ * @property bool $email_game_night_reminders
+ * @property bool $email_game_night_updates
  * @property int $id
  * @property string $name
  * @property string $email
@@ -33,6 +35,12 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'email_game_night_reminders' => true,
+        'email_game_night_updates' => true,
+    ];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
@@ -45,6 +53,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_game_night_reminders' => 'boolean',
+            'email_game_night_updates' => 'boolean',
             'password' => 'hashed',
         ];
     }
