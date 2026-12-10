@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @phpstan-type GameNightData array{title: string, description: string, location: string, games: string, capacity: int, date: string, startTime: string, endTime: string, endsNextDay: bool, timezone: string, frequency: string, repeatUntil: string}
+ * @phpstan-type GameNightData array{title: string, description: string, location: string, games: string, gameIds?: list<int>, capacity: int, date: string, startTime: string, endTime: string, endsNextDay: bool, timezone: string, frequency: string, repeatUntil: string}
  */
 class GameNightSchedule
 {
@@ -86,6 +86,7 @@ class GameNightSchedule
                 $gameNight->series()->associate($series);
                 $gameNight->scheduled_date = $date;
                 $gameNight->save();
+                $gameNight->selectedGames()->sync($data['gameIds'] ?? []);
                 $firstEvent ??= $gameNight;
             }
 
@@ -106,7 +107,7 @@ class GameNightSchedule
                 $changed = $this->saveEvent($gameNight, [
                     ...$this->attributes($data, $data['date']),
                     'is_exception' => $gameNight->series_id !== null,
-                ]);
+                ], $data['gameIds'] ?? null);
                 $this->attendance->reconcile($gameNight);
                 if ($changed) {
                     $this->notifications->send([$gameNight], canceled: false);
@@ -124,7 +125,7 @@ class GameNightSchedule
             foreach ($events as $event) {
                 $this->attendance->checkCapacity($event, $data['capacity']);
                 $date = $event->starts_at->setTimezone($event->timezone)->toDateString();
-                if ($this->saveEvent($event, $this->attributes($data, $date))) {
+                if ($this->saveEvent($event, $this->attributes($data, $date), $data['gameIds'] ?? null)) {
                     $changedEvents[] = $event;
                 }
                 $this->attendance->reconcile($event);
@@ -158,11 +159,19 @@ class GameNightSchedule
         });
     }
 
-    /** @param array<string, mixed> $attributes */
-    private function saveEvent(GameNight $event, array $attributes): bool
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  list<int>|null  $gameIds
+     */
+    private function saveEvent(GameNight $event, array $attributes, ?array $gameIds = null): bool
     {
         $event->fill($attributes);
         $changed = $event->isDirty(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'canceled_at']);
+        if ($gameIds !== null) {
+            $changes = $event->selectedGames()->sync($gameIds);
+            $changed = $changed || $changes['attached'] !== [] || $changes['detached'] !== [];
+            $event->unsetRelation('selectedGames');
+        }
         if ($changed) {
             $event->calendar_sequence++;
         }

@@ -1,10 +1,13 @@
-@props(['future' => false])
+@props(['future' => false, 'groupId', 'gameNightId' => null])
 
 <div class="space-y-5">
     <flux:input wire:model="form.title" :label="__('Game night title')" placeholder="{{ __('Third Saturday games') }}" maxlength="150" required />
     <flux:textarea wire:model="form.description" :label="__('Description (optional)')" rows="3" maxlength="5000" />
     <flux:input wire:model="form.location" :label="__('Location')" maxlength="255" required />
-    <flux:textarea wire:model="form.games" :label="__('Games (optional)')" :description="__('List the games you have in mind, one per line. You can decide later.')" rows="3" maxlength="2000" />
+    <livewire:game-picker wire:model="form.gameIds" :group-id="$groupId" :game-night-id="$gameNightId" />
+    <flux:error name="form.gameIds" />
+    <flux:error name="form.gameIds.*" />
+    <flux:textarea wire:model="form.games" :label="__('Other games / manual entry (optional)')" :description="__('Enter any games you cannot find on BGG, one per line. Existing game names are kept here. You can decide later.')" rows="3" maxlength="2000" />
 
     @unless ($future)
         <flux:date-picker wire:model.live="form.date" :label="__('Date')" selectable-header with-today />

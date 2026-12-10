@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
@@ -69,6 +70,17 @@ class GameNight extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(GameNightInvitation::class);
+    }
+
+    /** @return BelongsToMany<Game, $this> */
+    public function selectedGames(): BelongsToMany
+    {
+        return $this->belongsToMany(Game::class)->orderBy('games.name')->orderBy('games.id');
+    }
+
+    public function gameNames(): string
+    {
+        return collect([$this->games, ...$this->selectedGames->pluck('name')->all()])->filter()->implode("\n");
     }
 
     public function reservedSeats(): int

@@ -14,6 +14,10 @@ return [
     |
     */
 
+    'bgg' => [
+        'token' => env('BGG_API_TOKEN'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

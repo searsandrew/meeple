@@ -3,6 +3,7 @@
 namespace App\Livewire\Forms;
 
 use App\Actions\GameNightSchedule;
+use App\Models\Game;
 use App\Models\GameNight;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
@@ -17,6 +18,9 @@ class GameNightForm extends Form
     public string $location = '';
 
     public string $games = '';
+
+    /** @var list<int> */
+    public array $gameIds = [];
 
     public int|string $capacity = 6;
 
@@ -42,6 +46,8 @@ class GameNightForm extends Form
             'description' => ['nullable', 'string', 'max:5000'],
             'location' => ['required', 'string', 'max:255'],
             'games' => ['nullable', 'string', 'max:2000'],
+            'gameIds' => ['array', 'max:20'],
+            'gameIds.*' => ['required', 'integer', 'distinct', 'exists:games,id'],
             'capacity' => ['required', 'integer', 'min:1', 'max:100'],
             'date' => ['required', 'date_format:Y-m-d'],
             'startTime' => ['required', 'date_format:H:i'],
@@ -59,6 +65,7 @@ class GameNightForm extends Form
         $this->description = $gameNight->description ?? '';
         $this->location = $gameNight->location;
         $this->games = $gameNight->games ?? '';
+        $this->gameIds = array_values($gameNight->selectedGames->map(fn (Game $game): int => $game->id)->all());
         $this->capacity = $gameNight->capacity;
         $this->timezone = $gameNight->timezone;
         $start = $gameNight->starts_at->setTimezone($gameNight->timezone);
@@ -82,6 +89,7 @@ class GameNightForm extends Form
             'description' => $this->description,
             'location' => $this->location,
             'games' => $this->games,
+            'gameIds' => $this->gameIds,
             'capacity' => (int) $this->capacity,
             'date' => $this->date,
             'startTime' => $this->startTime,

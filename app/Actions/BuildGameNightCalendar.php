@@ -13,7 +13,7 @@ class BuildGameNightCalendar
         foreach ($gameNights as $event) {
             $description = implode("\n\n", array_filter([
                 $event->description,
-                $event->games ? __('Games: :games', ['games' => $event->games]) : null,
+                $event->gameNames() ? __('Games: :games', ['games' => $event->gameNames()]) : null,
                 __('Hosted by :host', ['host' => $event->host->name]),
                 __('Event timezone: :timezone', ['timezone' => $event->timezone]),
                 __('RSVP and event details: :url', ['url' => route('game-nights.show', $event)]),

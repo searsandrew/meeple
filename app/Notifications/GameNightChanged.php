@@ -32,7 +32,7 @@ class GameNightChanged extends Notification implements ShouldQueue
     /** @return Collection<int, GameNight> */
     private function events(User $user): Collection
     {
-        return GameNight::query()->visibleTo($user)->whereKey(array_keys($this->versions))->with('host')->where(function (Builder $query): void {
+        return GameNight::query()->visibleTo($user)->whereKey(array_keys($this->versions))->with(['host', 'selectedGames'])->where(function (Builder $query): void {
             foreach ($this->versions as $id => $sequence) {
                 $query->orWhere(fn (Builder $query) => $query->whereKey($id)->where('calendar_sequence', $sequence));
             }
@@ -56,8 +56,8 @@ class GameNightChanged extends Notification implements ShouldQueue
             $message->line(__(':title — :when', ['title' => $event->title, 'when' => $event->starts_at->setTimezone($event->timezone)->format('D, M j, Y · g:i A').' '.$event->timezone]));
             if (! $this->canceled) {
                 $message->line(__('Where: :location', ['location' => $event->location]));
-                if ($event->games) {
-                    $message->line(__('Games: :games', ['games' => $event->games]));
+                if ($event->gameNames()) {
+                    $message->line(__('Games: :games', ['games' => $event->gameNames()]));
                 }
             }
         }

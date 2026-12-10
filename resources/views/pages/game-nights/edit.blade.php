@@ -55,7 +55,7 @@ new #[Title('Edit game night')] class extends Component {
                 <flux:select.option value="future">{{ __('This and future dates in the series') }}</flux:select.option>
             </flux:select>
         @endif
-        <flux:card><x-game-night-fields :future="$scope === 'future'" /></flux:card>
+        <flux:card><x-game-night-fields :group-id="$this->gameNight->group_id" :game-night-id="$this->gameNightId" :future="$scope === 'future'" /></flux:card>
         <flux:error name="scope" />
         <div class="flex gap-3">
             <flux:button type="submit" variant="primary">{{ __('Save changes') }}</flux:button>

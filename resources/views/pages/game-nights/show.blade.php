@@ -24,7 +24,7 @@ new #[Title('Game night')] class extends Component {
     #[Computed]
     public function gameNight(): GameNight
     {
-        $gameNight = GameNight::query()->with(['group', 'host', 'series'])->findOrFail($this->gameNightId);
+        $gameNight = GameNight::query()->with(['group', 'host', 'series', 'selectedGames'])->findOrFail($this->gameNightId);
         $this->authorize('view', $gameNight);
 
         return $gameNight;
@@ -87,10 +87,37 @@ new #[Title('Game night')] class extends Component {
                 <flux:heading>{{ __('Where') }}</flux:heading>
                 <flux:text class="break-words">{{ $this->gameNight->location }}</flux:text>
             </div>
-            @if ($this->gameNight->games)
+            @if ($this->gameNight->games || $this->gameNight->selectedGames->isNotEmpty())
                 <div>
                     <flux:heading>{{ __('Games on the table') }}</flux:heading>
-                    <flux:text class="whitespace-pre-line break-words">{{ $this->gameNight->games }}</flux:text>
+                    @if ($this->gameNight->games)
+                        <flux:text class="whitespace-pre-line break-words">{{ $this->gameNight->games }}</flux:text>
+                    @endif
+                    <div class="mt-3 space-y-4">
+                        @foreach ($this->gameNight->selectedGames as $game)
+                            <div wire:key="game-details-{{ $game->id }}" class="flex items-start gap-4">
+                                @if ($game->thumbnail_url)
+                                    <img src="{{ $game->thumbnail_url }}" alt="{{ __('Cover of :game', ['game' => $game->name]) }}" loading="lazy" referrerpolicy="no-referrer" class="h-20 w-20 shrink-0 rounded-lg object-contain" />
+                                @endif
+                                <div class="min-w-0 space-y-1">
+                                    <flux:link :href="$game->bggUrl()" target="_blank" rel="noopener noreferrer" class="break-words">{{ $game->name }}</flux:link>
+                                    @if ($game->year_published)
+                                        <flux:text>{{ $game->year_published }}</flux:text>
+                                    @endif
+                                    @if ($game->min_players && $game->max_players)
+                                        <flux:text>{{ __(':min–:max players', ['min' => $game->min_players, 'max' => $game->max_players]) }}</flux:text>
+                                    @endif
+                                    @if ($game->playing_time)
+                                        <flux:text>{{ __('About :minutes minutes', ['minutes' => $game->playing_time]) }}</flux:text>
+                                    @endif
+                                    <flux:text size="sm">{{ __('Game details from BoardGameGeek') }}</flux:text>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                    @if ($this->gameNight->selectedGames->isNotEmpty())
+                        <x-bgg-attribution class="mt-3" />
+                    @endif
                 </div>
             @endif
             @if ($this->gameNight->description)
