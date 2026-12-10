@@ -6,6 +6,11 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::livewire('scorecard-designs', 'pages::scorecard-designs.index')->name('scorecard-designs.index');
+    Route::livewire('scorecard-designs/create', 'pages::scorecard-designs.edit')->name('scorecard-designs.create');
+    Route::livewire('scorecard-designs/{template}/edit', 'pages::scorecard-designs.edit')->name('scorecard-designs.edit');
+    Route::livewire('scorecard-designs/{template}', 'pages::scorecard-designs.show')->name('scorecard-designs.show');
+    Route::livewire('scorecards/{scorecard}', 'pages::scorecards.show')->name('scorecards.show');
     Route::livewire('plays', 'pages::play-history')->name('plays.index');
     Route::livewire('collection', 'pages::collection')->name('collection.index');
 

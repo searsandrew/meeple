@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * @property PlayOutcome $outcome
@@ -36,6 +37,12 @@ class GamePlay extends Model
     public function game(): BelongsTo
     {
         return $this->belongsTo(Game::class);
+    }
+
+    /** @return HasOne<Scorecard, $this> */
+    public function scorecard(): HasOne
+    {
+        return $this->hasOne(Scorecard::class);
     }
 
     /** @return HasMany<GamePlayParticipant, $this> */

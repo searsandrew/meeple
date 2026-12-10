@@ -49,6 +49,12 @@ class GameNight extends Model
         ];
     }
 
+    /** @return HasMany<Scorecard, $this> */
+    public function scorecards(): HasMany
+    {
+        return $this->hasMany(Scorecard::class);
+    }
+
     /** @return HasMany<GamePlay, $this> */
     public function plays(): HasMany
     {

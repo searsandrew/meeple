@@ -31,6 +31,9 @@ class ManageGamePlays
             if ($playId !== null && $play->revision !== $revision) {
                 throw ValidationException::withMessages(['play' => __('These results changed while you were editing. Reopen the play to use the latest results.')]);
             }
+            if ($play->exists && $play->scorecard()->exists()) {
+                throw ValidationException::withMessages(['play' => __('Reopen the linked scorecard to correct these results.')]);
+            }
             $data['gameName'] = trim($data['gameName']);
             $data = Validator::make($data, [
                 'gameId' => ['nullable', 'integer', 'exists:games,id'],

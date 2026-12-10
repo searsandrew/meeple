@@ -19,6 +19,9 @@
                 <flux:navbar.item :href="route('plays.index')" :current="request()->routeIs('plays.*')" wire:navigate>
                     {{ __('My plays') }}
                 </flux:navbar.item>
+                <flux:navbar.item :href="route('scorecard-designs.index')" :current="request()->routeIs('scorecard-designs.*')" wire:navigate>
+                    {{ __('Scorecards') }}
+                </flux:navbar.item>
             </flux:navbar>
 
             <flux:spacer />
@@ -67,6 +70,9 @@
                     </flux:sidebar.item>
                     <flux:sidebar.item :href="route('plays.index')" :current="request()->routeIs('plays.*')" wire:navigate>
                         {{ __('My plays') }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item :href="route('scorecard-designs.index')" :current="request()->routeIs('scorecard-designs.*')" wire:navigate>
+                        {{ __('Scorecards') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>

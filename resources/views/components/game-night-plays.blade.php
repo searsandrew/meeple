@@ -53,7 +53,7 @@ new class extends Component {
     #[Computed]
     public function plays(): LengthAwarePaginator
     {
-        return $this->gameNight->plays()->with('participants.user')->orderByDesc('played_at')->orderByDesc('id')->paginate(10, pageName: 'eventPlaysPage');
+        return $this->gameNight->plays()->with(['participants.user', 'scorecard'])->orderByDesc('played_at')->orderByDesc('id')->paginate(10, pageName: 'eventPlaysPage');
     }
 
     /** @return Collection<int, Game> */
@@ -212,9 +212,13 @@ new class extends Component {
                     <flux:text>{{ $play->played_at->setTimezone($this->gameNight->timezone)->format('M j, Y · g:i A') }} · {{ $this->gameNight->timezone }}</flux:text>
                     <flux:badge size="sm">{{ $play->outcome->label() }}</flux:badge>
                 </div>
+                @if ($play->scorecard)
+                    <flux:button :href="route('scorecards.show', $play->scorecard)" wire:navigate size="sm">{{ __('View scorecard') }}</flux:button>
+                @else
                 @can('logPlays', $this->gameNight)
                     <flux:button size="sm" wire:click="edit({{ $play->id }})" aria-label="{{ __('Correct results for :game', ['game' => $play->game_name]) }}">{{ __('Correct results') }}</flux:button>
                 @endcan
+                @endif
             </div>
             @foreach ($play->participants as $participant)
                 <div wire:key="recorded-player-{{ $participant->id }}" class="flex flex-wrap items-center gap-2">
