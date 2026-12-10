@@ -21,6 +21,9 @@
                     <flux:sidebar.item icon="calendar-days" :href="route('game-nights.index')" :current="request()->routeIs('game-nights.*')" wire:navigate>
                         {{ __('Game nights') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item :href="route('collection.index')" :current="request()->routeIs('collection.*')" wire:navigate>
+                        {{ __('My collection') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

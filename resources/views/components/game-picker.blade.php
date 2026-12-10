@@ -26,6 +26,7 @@ new class extends Component {
     public ?int $gameNightId = null;
 
     public string $bggSearch = '';
+    public string $collectionSearch = '';
 
     /** @var list<SearchResult> */
     #[Locked]
@@ -49,6 +50,32 @@ new class extends Component {
         $this->validateSelection();
 
         return Game::query()->whereIn('id', $this->value)->orderBy('name')->orderBy('id')->get();
+    }
+
+    /** @return Collection<int, Game> */
+    #[Computed]
+    public function collectionGames(): Collection
+    {
+        $this->authorizeSelection();
+        $search = mb_substr(trim($this->collectionSearch), 0, 100);
+
+        return Auth::user()->collectionGames()->when($search !== '', fn ($query) => $query->where('games.name', 'like', '%'.$search.'%'))->limit(20)->get();
+    }
+
+    public function addFromCollection(int $gameId): void
+    {
+        $this->authorizeSelection();
+        $this->validateSelection();
+        $game = Auth::user()->collectionGames()->findOrFail($gameId);
+        if (in_array($game->id, $this->value, true)) {
+            return;
+        }
+        if (count($this->value) >= 20) {
+            throw ValidationException::withMessages(['collectionSearch' => __('Choose up to 20 BGG games for a game night.')]);
+        }
+        $this->value = [...$this->value, $game->id];
+        $this->resetValidation('collectionSearch');
+        unset($this->selectedGames);
     }
 
     public function search(BoardGameGeek $bgg): void
@@ -112,6 +139,31 @@ new class extends Component {
 }; ?>
 
 <div class="space-y-4">
+    <div class="space-y-3">
+        <flux:heading>{{ __('From my collection') }}</flux:heading>
+        <flux:text><flux:link :href="route('collection.index')" wire:navigate>{{ __('Import or refresh my BGG collection') }}</flux:link></flux:text>
+        <flux:input wire:model.live.debounce.300ms="collectionSearch" :label="__('Find an owned game')" maxlength="100" type="search" />
+        <flux:error name="collectionSearch" />
+        @if ($this->collectionGames->isEmpty())
+            <flux:text>{{ __('No owned games found. Import your collection or use BGG search and manual entry below.') }}</flux:text>
+        @else
+            <div class="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                @foreach ($this->collectionGames as $ownedGame)
+                    <div wire:key="owned-game-{{ $ownedGame->id }}" class="flex items-center justify-between gap-3">
+                        <flux:text class="min-w-0 break-words">{{ $ownedGame->name }}</flux:text>
+                        @if ($this->selectedGames->contains('id', $ownedGame->id))
+                            <flux:badge>{{ __('Added') }}</flux:badge>
+                        @else
+                            <flux:button type="button" size="sm" wire:click="addFromCollection({{ $ownedGame->id }})" aria-label="{{ __('Select owned game :game', ['game' => $ownedGame->name]) }}">{{ __('Add') }}</flux:button>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+            <flux:text>{{ __('Showing up to 20 owned games. Filter by name to find more.') }}</flux:text>
+            <x-bgg-attribution />
+        @endif
+    </div>
+    <flux:separator />
     <div>
         <flux:heading>{{ __('Games from BoardGameGeek (optional)') }}</flux:heading>
         <flux:text>{{ __('Search for a game, then add it to this schedule. You can change games for individual dates later.') }}</flux:text>

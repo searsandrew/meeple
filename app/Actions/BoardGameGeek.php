@@ -11,7 +11,10 @@ use Illuminate\Support\Sleep;
 use Illuminate\Validation\ValidationException;
 use SimpleXMLElement;
 
-/** @phpstan-type SearchResult array{id: int, name: string, year: int|null} */
+/**
+ * @phpstan-type SearchResult array{id: int, name: string, year: int|null}
+ * @phpstan-type CollectionGame array{bgg_id: int, name: string, year_published: int|null, thumbnail_url: string|null, min_players: int|null, max_players: int|null, playing_time: int|null}
+ */
 class BoardGameGeek
 {
     public function configured(): bool
@@ -25,7 +28,7 @@ class BoardGameGeek
         $query = trim($query);
 
         return Cache::remember('bgg:search:'.hash('sha256', mb_strtolower($query)), 3600, function () use ($query): array {
-            $xml = $this->request('search', ['query' => $query, 'type' => 'boardgame,boardgameexpansion']);
+            $xml = $this->request('search', ['query' => $query, 'type' => 'boardgame,boardgameexpansion']) ?? $this->unavailable();
             $results = [];
             foreach ($xml->item as $item) {
                 $id = $this->number((string) $item['id']);
@@ -49,7 +52,7 @@ class BoardGameGeek
         if ($existing !== null) {
             return $existing;
         }
-        $xml = $this->request('thing', ['id' => $id]);
+        $xml = $this->request('thing', ['id' => $id]) ?? $this->unavailable();
         $item = $xml->item;
         if ($item === null || (string) $item['id'] !== (string) $id || ! in_array((string) $item['type'], ['boardgame', 'boardgameexpansion'], true)) {
             $this->unavailable();
@@ -70,14 +73,51 @@ class BoardGameGeek
         ]);
     }
 
+    /** @return list<CollectionGame>|null */
+    public function collection(string $username): ?array
+    {
+        $xml = $this->request('collection', ['username' => $username, 'own' => 1, 'stats' => 1]);
+        if ($xml === null) {
+            return null;
+        }
+        if ((string) $xml['totalitems'] !== (string) count($xml->item)) {
+            $this->unavailable();
+        }
+        $games = [];
+        foreach ($xml->item as $item) {
+            if (! in_array((string) $item->status['own'], ['0', '1'], true)) {
+                $this->unavailable();
+            }
+            if ((string) $item->status['own'] !== '1') {
+                continue;
+            }
+            $id = $this->number((string) $item['objectid']);
+            $name = trim((string) $item->name);
+            if ($id === null || $name === '' || ((string) $item['objecttype'] !== 'thing' || ! in_array((string) $item['subtype'], ['boardgame', 'boardgameexpansion'], true))) {
+                $this->unavailable();
+            }
+            $games[$id] = [
+                'bgg_id' => $id,
+                'name' => mb_substr($name, 0, 255),
+                'year_published' => $this->number((string) $item->yearpublished),
+                'thumbnail_url' => $this->imageUrl(trim((string) $item->thumbnail)),
+                'min_players' => $this->number((string) $item->stats['minplayers']),
+                'max_players' => $this->number((string) $item->stats['maxplayers']),
+                'playing_time' => $this->number((string) $item->stats['playingtime']),
+            ];
+        }
+
+        return array_values($games);
+    }
+
     /** @param array<string, int|string> $parameters */
-    private function request(string $endpoint, array $parameters): SimpleXMLElement
+    private function request(string $endpoint, array $parameters): ?SimpleXMLElement
     {
         if (! $this->configured()) {
             $this->unavailable();
         }
         try {
-            return Cache::lock('bgg:request-lock', 20)->block(1, function () use ($endpoint, $parameters): SimpleXMLElement {
+            return Cache::lock('bgg:request-lock', 20)->block(1, function () use ($endpoint, $parameters): ?SimpleXMLElement {
                 $wait = max(0, min(5000, (int) Cache::get('bgg:last-request', 0) + 5000 - now()->getTimestampMs()));
                 if ($wait > 0) {
                     Sleep::for($wait)->milliseconds();
@@ -92,7 +132,7 @@ class BoardGameGeek
     }
 
     /** @param array<string, int|string> $parameters */
-    private function fetch(string $endpoint, array $parameters): SimpleXMLElement
+    private function fetch(string $endpoint, array $parameters): ?SimpleXMLElement
     {
         try {
             $response = Http::withToken(config('services.bgg.token'))->accept('application/xml')
@@ -101,8 +141,11 @@ class BoardGameGeek
         } catch (ConnectionException) {
             $this->unavailable();
         }
+        if ($endpoint === 'collection' && $response->status() === 202) {
+            return null;
+        }
         $body = $response->body();
-        if ($response->status() !== 200 || strlen($body) > 2_000_000 || stripos($body, '<!DOCTYPE') !== false) {
+        if ($response->status() !== 200 || strlen($body) > ($endpoint === 'collection' ? 20_000_000 : 2_000_000) || stripos($body, '<!DOCTYPE') !== false) {
             $this->unavailable();
         }
         $previous = libxml_use_internal_errors(true);
@@ -111,6 +154,9 @@ class BoardGameGeek
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previous);
+        }
+        if ($endpoint === 'collection' && $xml !== false && $xml->getName() === 'errors') {
+            throw ValidationException::withMessages(['bggUsername' => __('BGG could not find that public collection. Check the username and try again.')]);
         }
         if ($xml === false || $xml->getName() !== 'items' || isset($xml->error)) {
             $this->unavailable();

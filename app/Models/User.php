@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -17,6 +19,9 @@ use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
+ * @property BggCollectionStatus $bgg_collection_status
+ * @property CarbonImmutable|null $bgg_collection_requested_at
+ * @property CarbonImmutable|null $bgg_collection_synced_at
  * @property bool $email_game_night_reminders
  * @property bool $email_game_night_updates
  * @property int $id
@@ -32,13 +37,14 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'bgg_import_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @var array<string, mixed> */
     protected $attributes = [
         'email_game_night_reminders' => true,
         'email_game_night_updates' => true,
+        'bgg_collection_status' => 'idle',
     ];
 
     /** @use HasFactory<UserFactory> */
@@ -56,7 +62,22 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_game_night_reminders' => 'boolean',
             'email_game_night_updates' => 'boolean',
             'password' => 'hashed',
+            'bgg_collection_status' => BggCollectionStatus::class,
+            'bgg_collection_requested_at' => 'immutable_datetime',
+            'bgg_collection_synced_at' => 'immutable_datetime',
         ];
+    }
+
+    /** @return BelongsToMany<Game, $this> */
+    public function collectionGames(): BelongsToMany
+    {
+        return $this->belongsToMany(Game::class)->orderBy('games.name')->orderBy('games.id');
+    }
+
+    public function collectionImportInProgress(): bool
+    {
+        return in_array($this->bgg_collection_status, [BggCollectionStatus::Queued, BggCollectionStatus::Waiting], true)
+            && $this->bgg_collection_requested_at?->gt(now()->subMinutes(15));
     }
 
     /** @return HasMany<Group, $this> */
