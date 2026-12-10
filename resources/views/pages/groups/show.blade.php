@@ -125,6 +125,7 @@ new #[Title('Gaming group')] class extends Component {
             <flux:heading size="xl" level="1">{{ $this->group->name }}</flux:heading>
             <flux:text class="max-w-2xl whitespace-pre-line break-words">{{ $this->group->description }}</flux:text>
             <flux:badge>{{ __('Private group') }}</flux:badge>
+            <flux:button :href="route('groups.stats', $this->group)" wire:navigate>{{ __('Group stats') }}</flux:button>
         </div>
         @if ($this->group->owner_id !== auth()->id())
             <flux:button wire:click="leaveGroup" wire:confirm="{{ __('Leave this group? You will need another invitation to rejoin.') }}" variant="danger">{{ __('Leave group') }}</flux:button>

@@ -10,6 +10,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('collection', 'pages::collection')->name('collection.index');
 
     Route::livewire('groups', 'pages::groups.index')->name('groups.index');
+    Route::livewire('groups/{group}/stats', 'pages::groups.stats')->name('groups.stats');
     Route::livewire('groups/{group}', 'pages::groups.show')->name('groups.show');
 
     Route::livewire('game-nights', 'pages::game-nights.index')->name('game-nights.index');
