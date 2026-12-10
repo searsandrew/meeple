@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property CarbonImmutable $starts_at
@@ -32,6 +33,17 @@ class GameNight extends Model
             'is_exception' => 'boolean',
             'capacity' => 'integer',
         ];
+    }
+
+    /** @return HasMany<GameNightInvitation, $this> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(GameNightInvitation::class);
+    }
+
+    public function reservedSeats(): int
+    {
+        return 1 + $this->invitations()->whereIn('status', [RsvpStatus::Going, RsvpStatus::Offered])->count();
     }
 
     /** @return BelongsTo<Group, $this> */

@@ -117,6 +117,6 @@ new #[Title('Plan a game night')] class extends Component {
             <flux:button type="submit" variant="primary">{{ $form->frequency === 'none' ? __('Create game night') : __('Create repeating schedule') }}</flux:button>
             <flux:button :href="route('groups.show', $this->group)" wire:navigate>{{ __('Back to group') }}</flux:button>
         </div>
-        <flux:text>{{ __('Dates are visible to your group. Invitations and RSVPs will be added in the next feature.') }}</flux:text>
+        <flux:text>{{ __('Dates are visible to your group. After creating the schedule, invite your group so everyone can choose their dates.') }}</flux:text>
     </form>
 </section>

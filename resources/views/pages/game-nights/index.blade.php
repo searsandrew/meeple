@@ -72,7 +72,7 @@ new #[Title('Game nights')] class extends Component {
     #[Computed]
     public function gameNights(): LengthAwarePaginator
     {
-        $query = $this->eventsQuery()->with(['host', 'group']);
+        $query = $this->eventsQuery()->with(['host', 'group', 'invitations' => fn ($query) => $query->where('user_id', Auth::id())]);
         if ($this->selectedDate) {
             $start = CarbonImmutable::parse($this->selectedDate, $this->calendarTimezone)->startOfDay();
             $query->where('starts_at', '>=', $start->utc())->where('starts_at', '<', $start->addDay()->utc());
@@ -148,6 +148,9 @@ new #[Title('Game nights')] class extends Component {
                     </div>
                     <flux:text>{{ $gameNight->starts_at->setTimezone($calendarTimezone)->format('D, M j, Y · g:i A') }} · {{ $calendarTimezone }}</flux:text>
                     <flux:text>{{ $gameNight->group->name }} · {{ __('Hosted by :name', ['name' => $gameNight->host->name]) }}</flux:text>
+                    @if ($gameNight->invitations->first() && $gameNight->invitations->first()->status !== App\Models\RsvpStatus::Revoked)
+                        <flux:badge size="sm">{{ $gameNight->invitations->first()->status->label() }}</flux:badge>
+                    @endif
                     <flux:button :href="route('game-nights.show', $gameNight)" wire:navigate>{{ __('View game night') }}</flux:button>
                 </flux:card>
             @empty

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\GameNightAttendance;
 use App\Models\Group;
 use App\Models\User;
 use App\Notifications\GroupInvitation;
@@ -89,22 +90,25 @@ new #[Title('Gaming group')] class extends Component {
         Flux::toast(variant: 'success', text: __('Invitation sent.'));
     }
 
-    public function removeMember(int $membershipId): void
+    public function removeMember(int $membershipId, GameNightAttendance $attendance): void
     {
         $group = Group::query()->findOrFail($this->groupId);
         $this->authorize('update', $group);
-        $group->memberships()->findOrFail($membershipId)->delete();
+        $membership = $group->memberships()->with('user')->findOrFail($membershipId);
+        $membership->delete();
+        $attendance->reconcileMember($group, $membership->user);
 
         unset($this->group);
         Flux::toast(text: __('Membership or invitation removed.'));
     }
 
-    public function leaveGroup(): void
+    public function leaveGroup(GameNightAttendance $attendance): void
     {
         $group = Group::query()->findOrFail($this->groupId);
         $this->authorize('view', $group);
         abort_if($group->owner_id === Auth::id(), 403, __('The owner cannot leave their group.'));
         $group->memberships()->where('user_id', Auth::id())->whereNotNull('accepted_at')->firstOrFail()->delete();
+        $attendance->reconcileMember($group, Auth::user());
 
         $this->redirectRoute('groups.index', navigate: true);
     }

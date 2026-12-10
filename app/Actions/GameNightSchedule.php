@@ -17,6 +17,8 @@ use Illuminate\Validation\ValidationException;
  */
 class GameNightSchedule
 {
+    public function __construct(private GameNightAttendance $attendance) {}
+
     /**
      * @param  GameNightData  $data
      * @return list<string>
@@ -97,10 +99,12 @@ class GameNightSchedule
             $this->validateScope($gameNight, $scope);
 
             if ($scope === 'single') {
+                $this->attendance->checkCapacity($gameNight, $data['capacity']);
                 $gameNight->update([
                     ...$this->attributes($data, $data['date']),
                     'is_exception' => $gameNight->series_id !== null,
                 ]);
+                $this->attendance->reconcile($gameNight);
 
                 return;
             }
@@ -111,8 +115,10 @@ class GameNightSchedule
                 })->orderBy('id')->lockForUpdate()->get();
 
             foreach ($events as $event) {
+                $this->attendance->checkCapacity($event, $data['capacity']);
                 $date = $event->starts_at->setTimezone($event->timezone)->toDateString();
                 $event->update($this->attributes($data, $date));
+                $this->attendance->reconcile($event);
             }
         });
     }
@@ -126,12 +132,17 @@ class GameNightSchedule
 
             if ($scope === 'single') {
                 $gameNight->update(['canceled_at' => now(), 'is_exception' => $gameNight->series_id !== null]);
+                $this->attendance->reconcile($gameNight);
 
                 return;
             }
 
-            $this->following($gameNight)->whereNull('canceled_at')->where('starts_at', '>', now())
-                ->update(['canceled_at' => now()]);
+            $events = $this->following($gameNight)->whereNull('canceled_at')->where('starts_at', '>', now())
+                ->orderBy('id')->lockForUpdate()->get();
+            foreach ($events as $event) {
+                $event->update(['canceled_at' => now()]);
+                $this->attendance->reconcile($event);
+            }
         });
     }
 

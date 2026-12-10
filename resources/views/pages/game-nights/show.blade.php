@@ -45,6 +45,7 @@ new #[Title('Game night')] class extends Component {
     {
         $schedule->cancel($this->gameNight, Auth::user(), $this->scope);
         unset($this->gameNight, $this->seriesDates);
+        $this->dispatch('game-night-updated');
         Flux::toast(text: __('Game night canceled.'));
     }
 }; ?>
@@ -83,10 +84,6 @@ new #[Title('Game night')] class extends Component {
                 <flux:heading>{{ __('Where') }}</flux:heading>
                 <flux:text class="break-words">{{ $this->gameNight->location }}</flux:text>
             </div>
-            <div>
-                <flux:heading>{{ __('Seats') }}</flux:heading>
-                <flux:text>{{ __(':total total · 1 reserved for the host · :remaining for guests', ['total' => $this->gameNight->capacity, 'remaining' => $this->gameNight->capacity - 1]) }}</flux:text>
-            </div>
             @if ($this->gameNight->games)
                 <div>
                     <flux:heading>{{ __('Games on the table') }}</flux:heading>
@@ -116,6 +113,8 @@ new #[Title('Game night')] class extends Component {
             </flux:card>
         @endcan
     </div>
+    <livewire:game-night-attendance :game-night="$this->gameNight" :key="'attendance-'.$this->gameNightId" />
+
     @if ($this->gameNight->series_id)
         <flux:card class="space-y-4">
             <flux:heading size="lg" level="2">{{ __('Dates in this series') }}</flux:heading>
