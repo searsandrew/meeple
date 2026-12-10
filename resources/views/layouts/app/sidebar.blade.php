@@ -24,6 +24,9 @@
                     <flux:sidebar.item :href="route('collection.index')" :current="request()->routeIs('collection.*')" wire:navigate>
                         {{ __('My collection') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item :href="route('plays.index')" :current="request()->routeIs('plays.*')" wire:navigate>
+                        {{ __('My plays') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
             </flux:sidebar.nav>
 

@@ -54,6 +54,17 @@ class GameNightPolicy
                 : Response::deny();
     }
 
+    public function logPlays(User $user, GameNight $gameNight): Response
+    {
+        $access = $this->view($user, $gameNight);
+        if ($access->denied()) {
+            return $access;
+        }
+
+        return $gameNight->host_id === $user->id && $gameNight->canceled_at === null && $gameNight->starts_at->lte(now())
+            ? Response::allow() : Response::deny();
+    }
+
     public function update(User $user, GameNight $gameNight): Response
     {
         $access = $this->view($user, $gameNight);

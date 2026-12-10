@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::livewire('plays', 'pages::play-history')->name('plays.index');
     Route::livewire('collection', 'pages::collection')->name('collection.index');
 
     Route::livewire('groups', 'pages::groups.index')->name('groups.index');

@@ -143,6 +143,7 @@ new #[Title('Game night')] class extends Component {
             </flux:card>
         @endcan
     </div>
+    <livewire:game-night-plays :game-night="$this->gameNight" :key="'plays-'.$this->gameNightId" />
     <livewire:game-night-attendance :game-night="$this->gameNight" :key="'attendance-'.$this->gameNightId" />
 
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
