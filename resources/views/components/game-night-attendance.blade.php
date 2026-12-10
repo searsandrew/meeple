@@ -91,6 +91,7 @@ new class extends Component {
     {
         $status = $attendance->respond($this->gameNight, Auth::user(), $response);
         $this->clearAttendance();
+        $this->dispatch('game-night-attendance-updated');
         Flux::toast(text: $status === RsvpStatus::Expired ? __('This offer has expired. You can join the waitlist again.') : $status->label());
     }
 
@@ -98,6 +99,7 @@ new class extends Component {
     {
         $attendance->revoke($this->gameNight, Auth::user(), $invitationId);
         $this->clearAttendance();
+        $this->dispatch('game-night-attendance-updated');
         Flux::toast(text: __('Invitation revoked.'));
     }
 

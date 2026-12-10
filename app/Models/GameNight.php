@@ -47,6 +47,18 @@ class GameNight extends Model
         ];
     }
 
+    /** @return HasMany<GameNightComment, $this> */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(GameNightComment::class)->chaperone('gameNight');
+    }
+
+    /** @return HasMany<GameNightFoodItem, $this> */
+    public function foodItems(): HasMany
+    {
+        return $this->hasMany(GameNightFoodItem::class)->chaperone('gameNight');
+    }
+
     /** @return HasMany<GameNightReminder, $this> */
     public function reminders(): HasMany
     {

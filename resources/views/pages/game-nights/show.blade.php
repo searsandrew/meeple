@@ -118,6 +118,15 @@ new #[Title('Game night')] class extends Component {
     </div>
     <livewire:game-night-attendance :game-night="$this->gameNight" :key="'attendance-'.$this->gameNightId" />
 
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
+        <div class="min-w-0 lg:col-span-2">
+            <livewire:game-night-discussion :game-night="$this->gameNight" :key="'discussion-'.$this->gameNightId" />
+        </div>
+        <div class="min-w-0">
+            <livewire:game-night-food :game-night="$this->gameNight" :key="'food-'.$this->gameNightId" />
+        </div>
+    </div>
+
     @if ($this->gameNight->series_id)
         <flux:card class="space-y-4">
             <flux:heading size="lg" level="2">{{ __('Dates in this series') }}</flux:heading>

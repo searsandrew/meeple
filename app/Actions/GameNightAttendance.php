@@ -115,6 +115,11 @@ class GameNightAttendance
             }
         }
 
+        if ($gameNight->canceled_at === null && $gameNight->starts_at->isFuture()) {
+            $goingIds = $gameNight->invitations()->where('status', RsvpStatus::Going)->pluck('user_id')->push($gameNight->host_id);
+            $gameNight->foodItems()->whereNotNull('claimed_by_id')->whereNotIn('claimed_by_id', $goingIds)->update(['claimed_by_id' => null]);
+        }
+
         if (! $offerSeats || $gameNight->canceled_at !== null || $gameNight->starts_at->lte(now())) {
             return;
         }

@@ -34,6 +34,26 @@ class GameNightPolicy
                 : Response::deny();
     }
 
+    public function discuss(User $user, GameNight $gameNight): Response
+    {
+        $access = $this->view($user, $gameNight);
+
+        return $access->denied() ? $access : ($gameNight->canceled_at === null ? Response::allow() : Response::deny());
+    }
+
+    public function contributeFood(User $user, GameNight $gameNight): Response
+    {
+        $access = $this->view($user, $gameNight);
+        if ($access->denied()) {
+            return $access;
+        }
+
+        return $gameNight->canceled_at === null && $gameNight->starts_at->isFuture()
+            && ($gameNight->host_id === $user->id || $gameNight->invitations()->whereBelongsTo($user)->where('status', RsvpStatus::Going)->exists())
+                ? Response::allow()
+                : Response::deny();
+    }
+
     public function update(User $user, GameNight $gameNight): Response
     {
         $access = $this->view($user, $gameNight);
