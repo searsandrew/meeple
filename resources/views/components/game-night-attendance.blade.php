@@ -135,7 +135,7 @@ new class extends Component {
                     <flux:heading size="lg" level="2" class="mt-2" aria-live="polite">
                         @if ($this->gameNight->canceled_at){{ __('This night is canceled') }}
                         @elseif ($this->gameNight->host_id === auth()->id()){{ __('You’re hosting') }}
-                        @elseif ($this->invitation && $this->invitation->status !== RsvpStatus::Revoked){{ __('Your RSVP: :status', ['status' => $this->invitation->status->label()]) }}
+                        @elseif ($this->invitation && $this->invitation?->status !== RsvpStatus::Revoked){{ __('Your RSVP: :status', ['status' => $this->invitation?->status->label()]) }}
                         @else{{ __('Come play?') }}@endif
                     </flux:heading>
                 </div>
@@ -148,22 +148,23 @@ new class extends Component {
                 <flux:text>{{ __('You are hosting. Your seat is already reserved.') }}</flux:text>
                 <flux:text>{{ __('Use Host controls to invite your group and manage this date.') }}</flux:text>
                 @if ($panel === 'rsvp')<flux:button href="#host-controls" class="w-full">{{ __('Manage this night') }}</flux:button>@endif
-            @elseif ($this->invitation && $this->invitation->status !== RsvpStatus::Revoked)
+            @elseif (($this->invitation && $this->invitation?->status !== RsvpStatus::Revoked) || ($this->gameNight->open_to_group && $this->invitation === null))
                 <div class="space-y-4">
-                    @if ($this->invitation->status === RsvpStatus::Offered)
+                    @if ($this->invitation === null)<flux:text>{{ __('This night is open to your group. You can RSVP without a separate invitation.') }}</flux:text>@endif
+                    @if ($this->invitation?->status === RsvpStatus::Offered)
                         <flux:callout color="green"><flux:callout.heading>{{ __('A seat is being held for you') }}</flux:callout.heading><flux:callout.text>{{ __('Accept by :deadline or it passes to the next person.', ['deadline' => $this->invitation->offer_expires_at?->setTimezone($this->gameNight->timezone)->format('M j · g:i A').' '.$this->gameNight->timezone]) }}</flux:callout.text></flux:callout>
                         <flux:button variant="primary" class="w-full" wire:click="respond('accept')">{{ __('Accept seat') }}</flux:button>
                         <flux:button variant="ghost" class="w-full" wire:click="respond('decline')">{{ __('Decline seat') }}</flux:button>
-                    @elseif ($this->invitation->status === RsvpStatus::Going)
+                    @elseif ($this->invitation?->status === RsvpStatus::Going)
                         <flux:text>{{ __('Your seat is reserved. See you at the table!') }}</flux:text>
                         <flux:button variant="ghost" class="w-full" wire:click="respond('decline')" wire:confirm="{{ __('Release your seat? It may be offered to someone on the waitlist.') }}">{{ __('I can no longer attend') }}</flux:button>
-                    @elseif ($this->invitation->status === RsvpStatus::Waitlisted)
+                    @elseif ($this->invitation?->status === RsvpStatus::Waitlisted)
                         <div class="rounded-xl bg-amber-50 p-4 dark:bg-amber-950/40"><flux:heading>{{ __('Waitlist #:position', ['position' => $this->waitlistPosition]) }}</flux:heading><flux:text class="mt-1">{{ __('You are number :position on the waitlist. We will email you when a seat is offered.', ['position' => $this->waitlistPosition]) }}</flux:text></div>
                         <flux:button variant="ghost" class="w-full" wire:click="respond('decline')">{{ __('Leave waitlist') }}</flux:button>
                     @else
                         <flux:text>{{ $this->availableSeats > 0 ? __('There’s room for you. Reserve a seat to join this game night.') : __('The table is full. Join the waitlist and we’ll email you if a seat opens.') }}</flux:text>
                         <flux:button variant="primary" class="w-full" wire:click="respond('attend')">{{ $this->availableSeats > 0 ? __('Reserve my seat') : __('Join waitlist') }}</flux:button>
-                        @if ($this->invitation->status !== RsvpStatus::Declined)<flux:button variant="ghost" class="w-full" wire:click="respond('decline')">{{ __('Not going') }}</flux:button>@endif
+                        @if ($this->invitation?->status !== RsvpStatus::Declined)<flux:button variant="ghost" class="w-full" wire:click="respond('decline')">{{ __('Not going') }}</flux:button>@endif
                     @endif
                     <flux:text size="sm">{{ __('Seats are first come, first served. Waitlist offers last up to 24 hours and never beyond the event start.') }}</flux:text>
                 </div>
@@ -197,7 +198,7 @@ new class extends Component {
             <div class="space-y-6">
                 <div class="space-y-4">
                     <flux:heading size="lg" level="3">{{ __('Invite your group') }}</flux:heading>
-                    <flux:text>{{ __('Invite accepted members. A series invitation lets each person pick their own dates.') }}</flux:text>
+                    <flux:text>{{ $this->gameNight->open_to_group ? __('Accepted group members can already RSVP. Send invitations if you also want to notify them by email.') : __('Invite accepted members. A series invitation lets each person pick their own dates.') }}</flux:text>
                     <form wire:submit="invite" class="space-y-4">
                         <flux:select wire:model="inviteRecipient" :label="__('Invite')"><flux:select.option value="group">{{ __('Everyone in the group') }}</flux:select.option>@foreach ($this->recipients as $recipient)<flux:select.option :value="(string) $recipient->id" wire:key="invite-person-{{ $recipient->id }}">{{ $recipient->name }}</flux:select.option>@endforeach</flux:select>
                         @if ($this->gameNight->series_id)<flux:select wire:model="inviteScope" :label="__('Dates to invite')"><flux:select.option value="single">{{ __('Only this date') }}</flux:select.option><flux:select.option value="series">{{ __('All upcoming dates in this series') }}</flux:select.option></flux:select>@endif

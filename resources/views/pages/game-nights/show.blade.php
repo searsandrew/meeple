@@ -66,6 +66,7 @@ new #[Title('Game night')] class extends Component {
             <div class="min-w-0 space-y-2">
                 <div class="flex flex-wrap items-center gap-2">
                     <flux:text class="text-xs! font-semibold! uppercase tracking-widest">{{ __('Game night') }}</flux:text>
+                    <flux:badge size="sm" :color="$this->gameNight->open_to_group ? 'teal' : 'zinc'">{{ $this->gameNight->open_to_group ? __('Open to group') : __('Invite only') }}</flux:badge>
                     @if ($this->gameNight->canceled_at)<flux:badge size="sm" color="red">{{ __('Canceled') }}</flux:badge>
                     @elseif ($this->gameNight->is_exception)<flux:badge size="sm" color="amber">{{ __('Customized date') }}</flux:badge>
                     @elseif ($this->gameNight->series_id)<flux:badge size="sm">{{ __('Repeating night') }}</flux:badge>@endif

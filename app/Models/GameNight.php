@@ -20,11 +20,11 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable $ends_at
  * @property CarbonImmutable|null $canceled_at
  */
-#[Fillable(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'scheduled_date', 'is_exception', 'canceled_at'])]
+#[Fillable(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'scheduled_date', 'is_exception', 'canceled_at', 'open_to_group'])]
 class GameNight extends Model
 {
     /** @var array<string, mixed> */
-    protected $attributes = ['calendar_sequence' => 0];
+    protected $attributes = ['calendar_sequence' => 0, 'open_to_group' => false];
 
     /** @use HasFactory<GameNightFactory> */
     use HasFactory;
@@ -45,6 +45,7 @@ class GameNight extends Model
             'canceled_at' => 'immutable_datetime',
             'is_exception' => 'boolean',
             'capacity' => 'integer',
+            'open_to_group' => 'boolean',
             'calendar_sequence' => 'integer',
         ];
     }

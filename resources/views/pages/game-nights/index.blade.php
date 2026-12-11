@@ -355,6 +355,7 @@ new #[Title('Game nights')] class extends Component {
                 @php
                     $summary = $this->summaries[$gameNight->id];
                     $localStart = $gameNight->starts_at->setTimezone($calendarTimezone);
+                    $canJoinOpen = $gameNight->open_to_group && $summary['rsvp'] === __('Can RSVP');
                     $needsReply = in_array($summary['rsvp'], [__('Invited'), __('Seat offered')]) && !$gameNight->canceled_at && $gameNight->starts_at->isFuture();
                 @endphp
                 <article wire:key="night-{{ $gameNight->id }}" @class(['rounded-2xl border bg-white p-4 sm:p-5 dark:bg-zinc-900', 'border-coral/60' => $needsReply, 'border-zinc-200 dark:border-zinc-700' => !$needsReply])>
@@ -375,9 +376,10 @@ new #[Title('Game nights')] class extends Component {
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
                         <div class="flex flex-wrap gap-2">
                             <flux:badge size="sm" :color="$gameNight->canceled_at ? 'red' : ($summary['availableSeats'] > 0 && $gameNight->starts_at->isFuture() ? 'teal' : 'zinc')">{{ $summary['availability'] }}</flux:badge>
+                            @if ($gameNight->open_to_group)<flux:badge size="sm" color="teal">{{ __('Open to group') }}</flux:badge>@endif
                             <flux:badge size="sm" :color="$needsReply ? 'orange' : (in_array($summary['rsvp'], [__('Hosting'), __('Going')]) ? 'teal' : 'zinc')">{{ __('You: :status', ['status' => $summary['rsvp']]) }}</flux:badge>
                         </div>
-                        <flux:button :href="route('game-nights.show', $gameNight)" wire:navigate :variant="$needsReply ? 'primary' : 'ghost'" icon-trailing="arrow-right" class="min-h-11">{{ $needsReply ? __('Review invitation') : __('View game night') }}</flux:button>
+                        <flux:button :href="route('game-nights.show', $gameNight)" wire:navigate :variant="$needsReply || $canJoinOpen ? 'primary' : 'ghost'" icon-trailing="arrow-right" class="min-h-11">{{ $needsReply ? __('Review invitation') : ($canJoinOpen ? __('RSVP to this night') : __('View game night')) }}</flux:button>
                     </div>
                 </article>
             @empty

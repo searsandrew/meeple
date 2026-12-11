@@ -38,7 +38,7 @@ class BrowseGameNights
         return [
             'availableSeats' => $available,
             'availability' => $availability,
-            'rsvp' => $night->host_id === $user->id ? __('Hosting') : ($status?->label() ?? __('Not invited')),
+            'rsvp' => $night->host_id === $user->id ? __('Hosting') : ($status?->label() ?? ($night->open_to_group && $night->canceled_at === null && $night->starts_at->isFuture() ? __('Can RSVP') : __('Not invited'))),
         ];
     }
 }

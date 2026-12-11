@@ -26,7 +26,9 @@ class GameNightAttendance
             $gameNight = GameNight::query()->lockForUpdate()->findOrFail($gameNight->id);
             Gate::forUser($user)->authorize('respond', $gameNight);
             $this->maintain($gameNight);
-            $invitation = $gameNight->invitations()->whereBelongsTo($user)->firstOrFail();
+            $invitation = $response === 'accept'
+                ? $gameNight->invitations()->whereBelongsTo($user)->firstOrFail()
+                : $gameNight->invitations()->firstOrCreate(['user_id' => $user->id]);
 
             if ($response === 'accept') {
                 if ($invitation->status === RsvpStatus::Offered) {

@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * @phpstan-type GameNightData array{title: string, description: string, location: string, games: string, gameIds?: list<int>, capacity: int, date: string, startTime: string, endTime: string, endsNextDay: bool, timezone: string, frequency: string, repeatUntil: string}
+ * @phpstan-type GameNightData array{title: string, description: string, location: string, games: string, gameIds?: list<int>, openToGroup?: bool, capacity: int, date: string, startTime: string, endTime: string, endsNextDay: bool, timezone: string, frequency: string, repeatUntil: string}
  */
 class GameNightSchedule
 {
@@ -103,6 +103,7 @@ class GameNightSchedule
             $gameNight = $this->lockGameNight($gameNight);
             Gate::forUser($host)->authorize('update', $gameNight);
             $this->validateScope($gameNight, $scope);
+            $data['openToGroup'] ??= $gameNight->open_to_group;
             $this->library->addFromEvent($host, $data['games']);
 
             if ($scope === 'single') {
@@ -169,7 +170,7 @@ class GameNightSchedule
     private function saveEvent(GameNight $event, array $attributes, ?array $gameIds = null): bool
     {
         $event->fill($attributes);
-        $changed = $event->isDirty(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'canceled_at']);
+        $changed = $event->isDirty(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'canceled_at', 'open_to_group']);
         if ($gameIds !== null) {
             $changes = $event->selectedGames()->sync($gameIds);
             $changed = $changed || $changes['attached'] !== [] || $changes['detached'] !== [];
@@ -208,7 +209,7 @@ class GameNightSchedule
 
     /**
      * @param  GameNightData  $data
-     * @return array{title: string, description: string, location: string, games: string, capacity: int, timezone: string, starts_at: CarbonImmutable, ends_at: CarbonImmutable}
+     * @return array{title: string, description: string, location: string, games: string, capacity: int, open_to_group: bool, timezone: string, starts_at: CarbonImmutable, ends_at: CarbonImmutable}
      */
     private function attributes(array $data, string $date): array
     {
@@ -228,6 +229,7 @@ class GameNightSchedule
             'location' => $data['location'],
             'games' => $data['games'],
             'capacity' => $data['capacity'],
+            'open_to_group' => $data['openToGroup'] ?? false,
             'timezone' => $data['timezone'],
             'starts_at' => $start->utc(),
             'ends_at' => $end->utc(),

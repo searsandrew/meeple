@@ -28,8 +28,10 @@ class GameNightPolicy
             return $access;
         }
 
+        $invitation = $gameNight->invitations()->whereBelongsTo($user)->first();
+
         return $gameNight->host_id !== $user->id && $gameNight->canceled_at === null && $gameNight->starts_at->isFuture()
-            && $gameNight->invitations()->whereBelongsTo($user)->where('status', '!=', RsvpStatus::Revoked)->exists()
+            && $invitation?->status !== RsvpStatus::Revoked && ($invitation !== null || $gameNight->open_to_group)
                 ? Response::allow()
                 : Response::deny();
     }

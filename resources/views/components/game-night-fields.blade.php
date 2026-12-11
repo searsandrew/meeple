@@ -27,5 +27,10 @@
             <flux:select.option :value="$timezone" wire:key="timezone-{{ $timezone }}">{{ str_replace('_', ' ', $timezone) }}</flux:select.option>
         @endforeach
     </flux:select>
+    <div class="space-y-3 rounded-xl border border-teal-900/10 bg-teal-50 p-4 dark:border-zinc-700 dark:bg-teal-950">
+        <flux:heading level="3">{{ __('Who can RSVP?') }}</flux:heading>
+        <flux:checkbox wire:model="form.openToGroup" :label="__('Open RSVPs to group members')" :description="__('Accepted members, including new members, can reserve seats or join the waitlist without a separate invitation. Leave unchecked for invite-only RSVPs.')" />
+        <flux:text size="sm">{{ __('This stays private to the group. Turning it off keeps existing RSVPs and invitations valid.') }}</flux:text>
+    </div>
     <flux:input wire:model="form.capacity" :label="__('Total seats, including you')" :description="__('One seat is reserved for you as the host.')" type="number" min="1" max="100" required />
 </div>

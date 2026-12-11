@@ -33,6 +33,8 @@ class GameNightForm extends Form
 
     public bool $endsNextDay = false;
 
+    public bool $openToGroup = false;
+
     public string $timezone = 'America/Chicago';
 
     public string $frequency = 'none';
@@ -54,6 +56,7 @@ class GameNightForm extends Form
             'startTime' => ['required', 'date_format:H:i'],
             'endTime' => ['required', 'date_format:H:i'],
             'endsNextDay' => ['boolean'],
+            'openToGroup' => ['boolean'],
             'timezone' => ['required', 'timezone:all'],
             'frequency' => ['required', Rule::in(['none', 'weekly', 'monthly'])],
             'repeatUntil' => [Rule::excludeIf($this->frequency === 'none'), 'required', 'date_format:Y-m-d', 'after_or_equal:date'],
@@ -68,6 +71,7 @@ class GameNightForm extends Form
         $this->games = $gameNight->games ?? '';
         $this->gameIds = array_values($gameNight->selectedGames->map(fn (Game $game): int => $game->id)->all());
         $this->capacity = $gameNight->capacity;
+        $this->openToGroup = $gameNight->open_to_group;
         $this->timezone = $gameNight->timezone;
         $start = $gameNight->starts_at->setTimezone($gameNight->timezone);
         $end = $gameNight->ends_at->setTimezone($gameNight->timezone);
@@ -96,6 +100,7 @@ class GameNightForm extends Form
             'startTime' => $this->startTime,
             'endTime' => $this->endTime,
             'endsNextDay' => $this->endsNextDay,
+            'openToGroup' => $this->openToGroup,
             'timezone' => $this->timezone,
             'frequency' => $this->frequency,
             'repeatUntil' => $this->repeatUntil,
