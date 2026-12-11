@@ -313,11 +313,14 @@ test('calendar and upcoming list show only accessible events in the selected tim
     $night = GameNight::factory()->for($group)->create(['title' => 'Visible night', 'starts_at' => '2027-01-17 00:00:00', 'ends_at' => '2027-01-17 04:00:00']);
     GameNight::factory()->create(['title' => 'Secret night']);
 
-    Livewire::actingAs($group->owner)->test('pages::game-nights.index')
+    $page = Livewire::actingAs($group->owner)->test('pages::game-nights.index')
         ->assertSee('Visible night')->assertDontSee('Secret night')
-        ->set('selectedDate', '2027-01-16')->assertSee('Visible night')
-        ->set('selectedDate', '2027-01-17')->assertDontSee('Visible night')
-        ->set('calendarTimezone', 'UTC')->assertSee('Visible night');
+        ->set('selectedDate', '2027-01-16');
+    expect($page->instance()->gameNights->getCollection()->modelKeys())->toBe([$night->id]);
+    $page->set('selectedDate', '2027-01-17');
+    expect($page->instance()->gameNights->total())->toBe(0);
+    $page->set('calendarTimezone', 'UTC');
+    expect($page->instance()->gameNights->getCollection()->modelKeys())->toBe([$night->id]);
 });
 
 test('group filtering hides other groups events even if a private id is supplied', function () {
@@ -389,7 +392,7 @@ test('canceled nights remain visible with their calendar status', function () {
     $night = GameNight::factory()->canceled()->create(['starts_at' => '2027-01-17 00:00:00', 'ends_at' => '2027-01-17 04:00:00']);
 
     $component = Livewire::actingAs($night->host)->test('pages::game-nights.index')
-        ->assertSee($night->title)->assertSee('Canceled');
+        ->set('displayMonth', '2027-01')->assertSee($night->title)->assertSee('Canceled');
 
     expect($component->get('calendarMetadata'))->toBe(['2027-01-16' => ['subtext' => '1', 'variant' => 'danger']]);
 });
