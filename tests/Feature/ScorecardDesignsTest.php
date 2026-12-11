@@ -341,3 +341,53 @@ test('unpublished designs disappear from selection for another group', function 
     $page->call('start')->assertNotFound();
     $this->assertDatabaseCount('scorecards', 0);
 });
+
+test('live designer preview recalculates count rules without saving a design', function () {
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.edit')
+        ->set('rows.0.label', 'Coins')->set('rows.0.type', 'count')->set('rows.0.divisor', 3)->set('previewValues', ['8']);
+
+    expect($page->instance()->livePreview['total'])->toBe('2.00');
+    $page->set('rows.0.factor', '-2');
+    expect($page->instance()->livePreview['total'])->toBe('-4.00');
+    $page->set('previewValues', ['9']);
+    expect($page->instance()->livePreview['total'])->toBe('-6.00');
+    $this->assertDatabaseCount('scorecard_templates', 0);
+});
+
+test('reordering categories keeps sample inputs attached to the matching rules and saves that order', function () {
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.edit')->set('name', 'Symbols and points')->set('gameName', 'Example game')
+        ->set('rows.0.label', 'Symbols')->set('rows.0.type', 'sets')->set('rows.0.inputsText', "A\nB\nC")->set('rows.0.factor', '7')
+        ->call('addCategory')->set('rows.1.label', 'Points')->set('previewValues', ['3', '2', '1', '5']);
+
+    $page->call('moveCategory', 1, -1)->assertSet('rows.0.label', 'Points')->assertSet('rows.1.label', 'Symbols')->assertSet('previewValues', ['5', '3', '2', '1']);
+    expect($page->instance()->livePreview['scores'])->toBe(['5.00', '7.00']);
+    $page->call('save')->assertHasNoErrors();
+    expect(ScorecardTemplate::query()->sole()->definition['categories'])->toBe(['Points', 'Symbols']);
+});
+
+test('changing input structure clears sample values instead of applying them to different inputs', function () {
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.edit')->set('rows.0.label', 'Points')->set('previewValues', ['4']);
+
+    $page->set('rows.0.type', 'sets')->assertSet('previewValues', [])->set('rows.0.inputsText', "A\nB")->set('previewValues', ['1', '2'])
+        ->set('rows.0.inputsText', "A\nB\nC")->assertSet('previewValues', []);
+
+    expect($page->instance()->livePreview['total'])->toBeNull();
+});
+
+test('invalid live previews do not hide save validation errors or publish a design', function () {
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.edit')->set('name', 'Fields')->set('gameName', 'Farm')
+        ->set('rows.0.label', 'Fields')->set('rows.0.type', 'threshold')->set('rows.0.thresholdText', 'invalid');
+
+    expect($page->instance()->livePreview['total'])->toBeNull();
+    $page->set('publish', true)->call('save')->assertHasErrors('rows.0.thresholdText');
+    $page->set('rows.0.thresholdText', "0: -1\n2: 1\n5: 4")->set('previewValues', ['6']);
+    expect($page->instance()->livePreview['total'])->toBe('4.00');
+    $this->assertDatabaseCount('scorecard_templates', 0);
+});
+
+test('category controls keep one category and ignore moves past the ends', function () {
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.edit')->set('rows.0.label', 'Points');
+
+    $page->call('removeCategory', 0)->assertCount('rows', 1)->call('moveCategory', 0, -1)->assertSet('rows.0.label', 'Points')
+        ->call('moveCategory', 0, 1)->assertCount('rows', 1);
+});
