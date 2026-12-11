@@ -13,8 +13,11 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('game-nights:process-waitlists', function (GameNightAttendance $attendance): void {
-    GameNight::query()->whereHas('invitations', fn ($query) => $query->whereIn('status', [RsvpStatus::Going, RsvpStatus::Waitlisted, RsvpStatus::Offered]))
-        ->where('ends_at', '>', now())->eachById(fn (GameNight $gameNight) => $attendance->reconcile($gameNight));
+    GameNight::query()->where(function ($query): void {
+        $query->whereHas('invitations', fn ($query) => $query->where('status', RsvpStatus::Offered))
+            ->orWhere(fn ($query) => $query->where('ends_at', '>', now())
+                ->whereHas('invitations', fn ($query) => $query->whereIn('status', [RsvpStatus::Going, RsvpStatus::Waitlisted])));
+    })->eachById(fn (GameNight $gameNight) => $attendance->reconcile($gameNight));
 })->purpose('Expire seat offers and offer open seats to the next eligible guests');
 
 Schedule::command('game-nights:process-waitlists')->everyMinute()->withoutOverlapping();

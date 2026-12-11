@@ -17,6 +17,11 @@ class GameNightInvited extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [60, 300];
+
     /** @param list<int> $invitationIds */
     public function __construct(public array $invitationIds)
     {

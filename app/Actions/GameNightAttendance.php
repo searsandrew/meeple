@@ -14,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class GameNightAttendance
 {
+    public function __construct(private NotifyGameNightChanges $notifications) {}
+
     public function respond(GameNight $gameNight, User $user, string $response): RsvpStatus
     {
         if (! in_array($response, ['attend', 'decline', 'accept'], true)) {
@@ -83,9 +85,29 @@ class GameNightAttendance
 
     public function reconcileMember(Group $group, User $user): void
     {
-        GameNight::query()->whereBelongsTo($group)->where('starts_at', '>', now())
-            ->whereHas('invitations', fn ($query) => $query->whereBelongsTo($user))
-            ->eachById(fn (GameNight $gameNight) => $this->reconcile($gameNight));
+        DB::transaction(function () use ($group, $user): void {
+            $group = Group::query()->lockForUpdate()->findOrFail($group->id);
+            $departed = $group->owner_id !== $user->id && ! $group->memberships()->whereBelongsTo($user)->whereNotNull('accepted_at')->exists();
+            $events = GameNight::query()->whereBelongsTo($group)->where('starts_at', '>', now())
+                ->where(function ($query) use ($user, $departed): void {
+                    $query->whereHas('invitations', fn ($query) => $query->whereBelongsTo($user));
+                    if ($departed) {
+                        $query->orWhere('host_id', $user->id);
+                    }
+                })->orderBy('id')->lockForUpdate()->get();
+            $canceled = [];
+            foreach ($events as $event) {
+                if ($departed && $event->host_id === $user->id && $event->canceled_at === null) {
+                    $event->canceled_at = now();
+                    $event->is_exception = $event->series_id !== null;
+                    $event->calendar_sequence++;
+                    $event->save();
+                    $canceled[] = $event;
+                }
+                $this->maintain($event);
+            }
+            $this->notifications->send($canceled, canceled: true);
+        }, 5);
     }
 
     public function checkCapacity(GameNight $gameNight, int $capacity): void

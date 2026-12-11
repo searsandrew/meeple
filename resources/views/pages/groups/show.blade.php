@@ -5,6 +5,7 @@ use App\Actions\InviteGroupMember;
 use App\Models\Group;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -84,11 +85,13 @@ new #[Title('Gaming group')] class extends Component {
 
     public function removeMember(int $membershipId, GameNightAttendance $attendance): void
     {
-        $group = Group::query()->findOrFail($this->groupId);
-        $this->authorize('update', $group);
-        $membership = $group->memberships()->with('user')->findOrFail($membershipId);
-        $membership->delete();
-        $attendance->reconcileMember($group, $membership->user);
+        DB::transaction(function () use ($membershipId, $attendance): void {
+            $group = Group::query()->lockForUpdate()->findOrFail($this->groupId);
+            $this->authorize('update', $group);
+            $membership = $group->memberships()->with('user')->findOrFail($membershipId);
+            $membership->delete();
+            $attendance->reconcileMember($group, $membership->user);
+        }, 5);
 
         unset($this->group, $this->availableFriends);
         Flux::toast(text: __('Membership or invitation removed.'));
@@ -96,11 +99,13 @@ new #[Title('Gaming group')] class extends Component {
 
     public function leaveGroup(GameNightAttendance $attendance): void
     {
-        $group = Group::query()->findOrFail($this->groupId);
-        $this->authorize('view', $group);
-        abort_if($group->owner_id === Auth::id(), 403, __('The owner cannot leave their group.'));
-        $group->memberships()->where('user_id', Auth::id())->whereNotNull('accepted_at')->firstOrFail()->delete();
-        $attendance->reconcileMember($group, Auth::user());
+        DB::transaction(function () use ($attendance): void {
+            $group = Group::query()->lockForUpdate()->findOrFail($this->groupId);
+            $this->authorize('view', $group);
+            abort_if($group->owner_id === Auth::id(), 403, __('The owner cannot leave their group.'));
+            $group->memberships()->where('user_id', Auth::id())->whereNotNull('accepted_at')->firstOrFail()->delete();
+            $attendance->reconcileMember($group, Auth::user());
+        }, 5);
 
         $this->redirectRoute('groups.index', navigate: true);
     }
@@ -120,7 +125,7 @@ new #[Title('Gaming group')] class extends Component {
             <flux:button :href="route('groups.stats', $this->group)" wire:navigate>{{ __('Group stats') }}</flux:button>
         </div>
         @if ($this->group->owner_id !== auth()->id())
-            <flux:button wire:click="leaveGroup" wire:confirm="{{ __('Leave this group? You will need another invitation to rejoin.') }}" variant="danger">{{ __('Leave group') }}</flux:button>
+            <flux:button wire:click="leaveGroup" wire:confirm="{{ __('Leave this group? Upcoming nights you host here will be canceled. You will need another invitation to rejoin.') }}" variant="danger">{{ __('Leave group') }}</flux:button>
         @endif
     </div>
 
@@ -159,7 +164,7 @@ new #[Title('Gaming group')] class extends Component {
                                 <flux:table.cell><flux:badge size="sm" :color="$membership->accepted_at ? 'green' : 'zinc'">{{ $membership->accepted_at ? __('Member') : __('Invited') }}</flux:badge></flux:table.cell>
                                 @can('update', $this->group)
                                     <flux:table.cell align="end">
-                                        <flux:button size="sm" variant="ghost" wire:click="removeMember({{ $membership->id }})" wire:confirm="{{ __('Remove this member or revoke their invitation?') }}" :aria-label="__('Remove :name', ['name' => $membership->user->name])">{{ $membership->accepted_at ? __('Remove') : __('Revoke') }}</flux:button>
+                                        <flux:button size="sm" variant="ghost" wire:click="removeMember({{ $membership->id }})" wire:confirm="{{ __('Remove this member or revoke their invitation? Upcoming nights they host here will be canceled.') }}" :aria-label="__('Remove :name', ['name' => $membership->user->name])">{{ $membership->accepted_at ? __('Remove') : __('Revoke') }}</flux:button>
                                     </flux:table.cell>
                                 @endcan
                             </flux:table.row>

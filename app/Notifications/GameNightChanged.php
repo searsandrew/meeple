@@ -17,6 +17,11 @@ class GameNightChanged extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [60, 300];
+
     /** @param array<int, int> $versions */
     public function __construct(public array $versions, public bool $canceled)
     {
