@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -66,6 +67,23 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'bgg_collection_requested_at' => 'immutable_datetime',
             'bgg_collection_synced_at' => 'immutable_datetime',
         ];
+    }
+
+    /** @return Builder<Friendship> */
+    public function friendships(): Builder
+    {
+        return Friendship::query()->where(function (Builder $query): void {
+            $query->where('user_id', $this->id)->orWhere('friend_id', $this->id);
+        });
+    }
+
+    /** @return Builder<User> */
+    public function friends(): Builder
+    {
+        return self::query()->where(function (Builder $query): void {
+            $query->whereIn('id', Friendship::query()->select('friend_id')->where('user_id', $this->id)->whereNotNull('accepted_at'))
+                ->orWhereIn('id', Friendship::query()->select('user_id')->where('friend_id', $this->id)->whereNotNull('accepted_at'));
+        });
     }
 
     /** @return BelongsToMany<Game, $this> */

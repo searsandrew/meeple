@@ -13,6 +13,9 @@
                 <flux:navbar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                     {{ __('Dashboard') }}
                 </flux:navbar.item>
+                <flux:navbar.item :href="route('friends.index')" :current="request()->routeIs('friends.*')" wire:navigate>
+                    {{ __('Friends') }}
+                </flux:navbar.item>
                 <flux:navbar.item :href="route('collection.index')" :current="request()->routeIs('collection.*')" wire:navigate>
                     {{ __('My collection') }}
                 </flux:navbar.item>
@@ -64,6 +67,9 @@
                 <flux:sidebar.group :heading="__('Platform')">
                     <flux:sidebar.item icon="layout-grid" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard')  }}
+                    </flux:sidebar.item>
+                    <flux:sidebar.item :href="route('friends.index')" :current="request()->routeIs('friends.*')" wire:navigate>
+                        {{ __('Friends') }}
                     </flux:sidebar.item>
                     <flux:sidebar.item :href="route('collection.index')" :current="request()->routeIs('collection.*')" wire:navigate>
                         {{ __('My collection') }}

@@ -1,15 +1,10 @@
 <?php
 
 use App\Actions\GameNightAttendance;
+use App\Actions\InviteGroupMember;
 use App\Models\Group;
-use App\Models\User;
-use App\Notifications\GroupInvitation;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -22,6 +17,8 @@ new #[Title('Gaming group')] class extends Component {
     public string $name = '';
     public string $description = '';
     public string $inviteEmail = '';
+    public string $friendId = '';
+    public string $friendSearch = '';
 
     public function mount(Group $group): void
     {
@@ -55,38 +52,33 @@ new #[Title('Gaming group')] class extends Component {
         Flux::toast(variant: 'success', text: __('Group updated.'));
     }
 
-    public function inviteMember(): void
+    #[Computed]
+    public function availableFriends(): \Illuminate\Database\Eloquent\Collection
     {
-        $group = Group::query()->findOrFail($this->groupId);
-        $this->authorize('update', $group);
-        $this->inviteEmail = Str::lower(trim($this->inviteEmail));
-        $this->validate(['inviteEmail' => ['required', 'email', 'max:255']]);
+        $this->authorize('update', $this->group);
+        $search = mb_substr(trim($this->friendSearch), 0, 100);
 
-        $key = 'group-invitations:'.Auth::id();
-        if (RateLimiter::tooManyAttempts($key, 10)) {
-            throw ValidationException::withMessages(['inviteEmail' => __('Please wait a minute before sending more invitations.')]);
-        }
-        RateLimiter::hit($key, 60);
+        return Auth::user()->friends()->select(['users.id', 'users.name'])->whereNotNull('email_verified_at')
+            ->whereDoesntHave('groupMemberships', fn ($query) => $query->where('group_id', $this->groupId))
+            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->orderBy('name')->orderBy('id')->limit(50)->get();
+    }
 
-        $user = User::query()->where('email', $this->inviteEmail)->first();
-        if (! $user) {
-            throw ValidationException::withMessages(['inviteEmail' => __('Ask your friend to register first, then invite them using their account email.')]);
-        }
-        if ($user->id === $group->owner_id) {
-            throw ValidationException::withMessages(['inviteEmail' => __('You already own this group.')]);
-        }
+    public function inviteFriend(InviteGroupMember $invitations): void
+    {
+        $this->authorize('update', $this->group);
+        $this->validate(['friendId' => ['required', 'integer', 'min:1']]);
+        $invitations->byFriend($this->group, Auth::user(), (int) $this->friendId);
+        $this->reset('friendId', 'friendSearch');
+        unset($this->group, $this->availableFriends);
+        Flux::toast(variant: 'success', text: __('Invitation sent. Your friend can accept from Groups.'));
+    }
 
-        DB::transaction(function () use ($group, $user): void {
-            $group = Group::query()->lockForUpdate()->findOrFail($group->id);
-            $membership = $group->memberships()->firstOrCreate(['user_id' => $user->id]);
-            if (! $membership->wasRecentlyCreated) {
-                throw ValidationException::withMessages(['inviteEmail' => __('This person is already a member or has a pending invitation.')]);
-            }
-            $user->notify(new GroupInvitation($membership));
-        });
-
+    public function inviteMember(InviteGroupMember $invitations): void
+    {
+        $invitations->byEmail(Group::query()->findOrFail($this->groupId), Auth::user(), $this->inviteEmail);
         $this->reset('inviteEmail');
-        unset($this->group);
+        unset($this->group, $this->availableFriends);
         Flux::toast(variant: 'success', text: __('Invitation sent.'));
     }
 
@@ -98,7 +90,7 @@ new #[Title('Gaming group')] class extends Component {
         $membership->delete();
         $attendance->reconcileMember($group, $membership->user);
 
-        unset($this->group);
+        unset($this->group, $this->availableFriends);
         Flux::toast(text: __('Membership or invitation removed.'));
     }
 
@@ -182,8 +174,18 @@ new #[Title('Gaming group')] class extends Component {
                 <flux:card class="space-y-5">
                     <div>
                         <flux:heading size="lg" level="2">{{ __('Invite a friend') }}</flux:heading>
-                        <flux:text class="mt-1">{{ __('Use the email address of their registered account. They will receive an email and can accept from their Groups page.') }}</flux:text>
+                        <flux:text class="mt-1">{{ __('Choose an accepted friend. They will receive an email and can accept from their Groups page.') }}</flux:text>
                     </div>
+                    <form wire:submit="inviteFriend" class="space-y-4">
+                        <flux:input wire:model.live.debounce.300ms="friendSearch" :label="__('Filter friends by name')" :description="__('Up to 50 friends who are not already members or invited.')" maxlength="100" />
+                        <flux:select wire:model="friendId" :label="__('Friend')"><flux:select.option value="">{{ __('Choose a friend') }}</flux:select.option>
+                            @foreach ($this->availableFriends as $friend)<flux:select.option :value="$friend->id" wire:key="invite-friend-{{ $friend->id }}">{{ $friend->name }} · #{{ $friend->id }}</flux:select.option>@endforeach
+                        </flux:select>
+                        <flux:button type="submit" variant="primary" class="w-full">{{ __('Invite selected friend') }}</flux:button>
+                    </form>
+                    <flux:link :href="route('friends.index')" wire:navigate>{{ __('Find and manage friends') }}</flux:link>
+                    <flux:separator />
+                    <flux:heading level="3">{{ __('Or invite by account email') }}</flux:heading>
                     <form wire:submit="inviteMember" class="space-y-4">
                         <flux:input wire:model="inviteEmail" :label="__('Account email')" type="email" required maxlength="255" />
                         <flux:button type="submit" variant="primary" class="w-full">{{ __('Send invitation') }}</flux:button>
