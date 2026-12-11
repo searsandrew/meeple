@@ -25,7 +25,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('game-nights/{gameNight}/calendar', GameNightCalendarController::class)->name('game-nights.calendar');
     Route::livewire('game-nights/{gameNight}/edit', 'pages::game-nights.edit')->name('game-nights.edit');
 
-    Route::view('dashboard', 'dashboard')->name('dashboard');
+    Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
 });
 
 require __DIR__.'/settings.php';

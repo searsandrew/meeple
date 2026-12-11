@@ -23,16 +23,18 @@
     --color-zinc-900: #171717;
     --color-zinc-950: #0a0a0a;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
+    --color-canvas: #fbf8f2;
+    --color-coral: #df755f;
+    --color-accent: #115e59;
+    --color-accent-content: #115e59;
     --color-accent-foreground: var(--color-white);
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: #5eead4;
+        --color-accent-content: #5eead4;
+        --color-accent-foreground: #042f2e;
     }
 }
 
@@ -64,3 +66,22 @@ select:focus[data-flux-control] {
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */
+
+@layer base {
+    .meeple-shell {
+        color-scheme: light;
+    }
+
+    .dark .meeple-shell {
+        color-scheme: dark;
+    }
+
+    .meeple-shell :focus-visible {
+        outline: 2px solid var(--color-accent-content);
+        outline-offset: 3px;
+    }
+
+    html {
+        scroll-padding-top: 6rem;
+    }
+}

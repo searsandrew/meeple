@@ -1,18 +1,18 @@
-<flux:dropdown position="bottom" align="start">
-    <flux:sidebar.profile
-        :name="auth()->user()->name"
+<flux:dropdown position="bottom" align="end">
+    <flux:profile
         :initials="auth()->user()->initials()"
-        icon:trailing="chevrons-up-down"
-        data-test="sidebar-menu-button"
+        :aria-label="__('Account menu')"
+        class="min-h-11 min-w-11"
+        data-test="account-menu-button"
     />
 
-    <flux:menu>
+    <flux:menu class="max-w-80">
         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
             <flux:avatar
                 :name="auth()->user()->name"
                 :initials="auth()->user()->initials()"
             />
-            <div class="grid flex-1 text-start text-sm leading-tight">
+            <div class="grid min-w-0 flex-1 text-start text-sm leading-tight">
                 <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
                 <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>
             </div>
