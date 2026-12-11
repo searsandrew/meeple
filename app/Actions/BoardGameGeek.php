@@ -27,7 +27,7 @@ class BoardGameGeek
     {
         $query = trim($query);
 
-        return Cache::remember('bgg:search:'.hash('sha256', mb_strtolower($query)), 3600, function () use ($query): array {
+        return Cache::remember('bgg:search:v2:'.hash('sha256', mb_strtolower($query)), 3600, function () use ($query): array {
             $xml = $this->request('search', ['query' => $query, 'type' => 'boardgame,boardgameexpansion']) ?? $this->unavailable();
             $results = [];
             foreach ($xml->item as $item) {
@@ -36,13 +36,13 @@ class BoardGameGeek
                 if ($id === null || $name === '' || ! in_array((string) $item['type'], ['boardgame', 'boardgameexpansion'], true)) {
                     continue;
                 }
-                $results[] = ['id' => $id, 'name' => mb_substr($name, 0, 255), 'year' => $this->number((string) $item->yearpublished['value'])];
+                $results[$id] = ['id' => $id, 'name' => mb_substr($name, 0, 255), 'year' => $this->number((string) $item->yearpublished['value'])];
                 if (count($results) === 20) {
                     break;
                 }
             }
 
-            return $results;
+            return array_values($results);
         });
     }
 

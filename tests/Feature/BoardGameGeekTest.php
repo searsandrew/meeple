@@ -180,3 +180,16 @@ test('upstream rate limits pause every endpoint while cached searches remain usa
     'invalid header' => [429, 'invalid', 60],
     'server asks to wait' => [503, '90', 90],
 ]);
+
+test('search combines duplicate base game and expansion matches before limiting results', function () {
+    $items = '';
+    for ($id = 1; $id <= 21; $id++) {
+        $item = '<item type="boardgameexpansion" id="'.$id.'"><name value="Expansion '.$id.'"/></item>';
+        $items .= $item.$item;
+    }
+    Http::fake(['boardgamegeek.com/xmlapi2/search*' => Http::response('<items>'.$items.'</items>')]);
+
+    $results = app(BoardGameGeek::class)->search('Expansions');
+
+    expect(array_column($results, 'id'))->toBe(range(1, 20));
+});
