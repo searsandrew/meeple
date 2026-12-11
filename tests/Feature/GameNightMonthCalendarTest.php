@@ -202,3 +202,36 @@ test('a canceled nights seat offer is never shown as actionable', function () {
 
     Livewire::actingAs($viewer)->test('pages::game-nights.index')->set('displayMonth', '2027-01')->assertSee('Canceled')->assertSee('You: Offer expired')->assertDontSee('You: Seat offered');
 });
+
+test('agenda directs actionable invitations to review and other nights to details', function (string $state, bool $canReply) {
+    $night = calendarNight($state === 'canceled' ? ['canceled_at' => now()] : []);
+    $viewer = calendarInvitation($night, match ($state) {
+        'invited', 'canceled' => RsvpStatus::Invited,
+        'offered', 'expired' => RsvpStatus::Offered,
+        default => RsvpStatus::Going,
+    }, attributes: ['offer_expires_at' => $state === 'expired' ? now()->subMinute() : now()->addHours(12)]);
+
+    $page = Livewire::actingAs($viewer)->test('pages::game-nights.index');
+
+    $page->assertSeeHtml('href="'.route('game-nights.show', $night).'"');
+    if ($canReply) {
+        $page->assertSee('Review invitation');
+    } else {
+        $page->assertDontSee('Review invitation')->assertSee('View game night');
+    }
+})->with([
+    'invited' => ['invited', true],
+    'seat offered' => ['offered', true],
+    'expired offer' => ['expired', false],
+    'canceled event' => ['canceled', false],
+    'already going' => ['going', false],
+]);
+
+test('agenda includes escaped locations and keeps the selected group when clearing a day', function () {
+    $night = calendarNight(['location' => '<script>location()</script>']);
+    $page = Livewire::actingAs($night->host)->test('pages::game-nights.index')
+        ->set('groupFilter', (string) $night->group_id)->set('selectedDate', '2027-01-16');
+
+    $page->call('showMonth')->assertSet('selectedDate', null)->assertSet('groupFilter', (string) $night->group_id)
+        ->assertSee('&lt;script&gt;location()', false)->assertDontSee('<script>location()</script>', false);
+});
