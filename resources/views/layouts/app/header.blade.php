@@ -16,7 +16,10 @@
         <flux:header class="sticky top-0 z-40 border-b border-teal-900/10 bg-canvas/95 px-4! backdrop-blur sm:px-6! dark:border-white/10 dark:bg-zinc-950/95">
             <div class="mx-auto flex w-full max-w-7xl items-center gap-3 lg:gap-8">
                 <flux:brand name="Meeple" :href="route('dashboard')" wire:navigate class="shrink-0">
-                    <x-slot name="logo"><span class="relative flex size-9 items-center justify-center rounded-xl bg-teal-800 text-white shadow-sm dark:bg-teal-400 dark:text-teal-950"><flux:icon.squares-2x2 class="size-5" /><span class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-canvas bg-coral dark:border-zinc-950" aria-hidden="true"></span></span></x-slot>
+                    <x-slot name="logo" class="relative size-9 min-w-9 overflow-visible! rounded-xl bg-teal-800 text-white shadow-sm dark:bg-teal-400 dark:text-teal-950">
+                        <x-app-logo-icon class="size-5 shrink-0" />
+                        <span class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-canvas bg-coral dark:border-zinc-950" aria-hidden="true"></span>
+                    </x-slot>
                 </flux:brand>
                 <nav class="hidden lg:block" aria-label="{{ __('Main navigation') }}">
                     <flux:navbar>
