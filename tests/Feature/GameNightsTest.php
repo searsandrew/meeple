@@ -58,7 +58,7 @@ test('hosts can create a one off game night with their seat reserved', function 
     ]);
     $this->assertDatabaseCount('game_night_series', 0);
     $this->get(route('game-nights.show', GameNight::query()->sole()))->assertOk()
-        ->assertSee('1 reserved for the host')->assertSee('5 for guests')->assertSee('6:00 PM');
+        ->assertSee('Your seat is already reserved.')->assertSee('5 seats open')->assertSee('6:00 PM');
 });
 
 test('accepted group members can host their own nights', function () {
