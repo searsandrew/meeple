@@ -450,3 +450,69 @@ test('reopening invalidates entry forms from before finalization', function () {
 
     expect(fn () => app(ManageScorecards::class)->submit($card, $night->host, $entry->id, ['9', '0', '0', '0', '0', '0'], 0, $entry->revision))->toThrow(ValidationException::class, 'This score changed');
 });
+
+test('draft previews calculate every reusable rule without saving scores', function () {
+    $night = scorecardNight();
+    $direct = app(ScorecardLayouts::class)->direct('Points');
+    $definition = [
+        'name' => 'Mixed rules', 'gameName' => 'Example game', 'categories' => ['Printed points', 'Coins', 'Symbols', 'Fields'],
+        'direction' => 'highest', 'tieLabel' => '', 'tieDirection' => 'highest', 'version' => 2,
+        'rules' => [
+            $direct,
+            array_replace($direct, ['type' => 'count', 'inputs' => ['Coins'], 'divisor' => 3]),
+            array_replace($direct, ['type' => 'sets', 'inputs' => ['A', 'B', 'C'], 'factor' => '7', 'squares' => true]),
+            array_replace($direct, ['type' => 'threshold', 'inputs' => ['Fields'], 'thresholds' => [['minimum' => 0, 'points' => '-1'], ['minimum' => 5, 'points' => '3']]]),
+        ],
+    ];
+    $template = app(ManageScorecards::class)->saveTemplate($night, $night->host, $definition);
+    $card = startScorecard($night, layout: 'saved:'.$template->id);
+    $entry = $card->entries()->sole();
+
+    $page = Livewire::actingAs($night->host)->test('pages::scorecards.show', ['scorecard' => $card])
+        ->call('editEntry', $entry->id)->set('scores', ['-2.50', '7', '2', '1', '1', '5']);
+
+    expect($page->instance()->preview)->toBe(['scores' => ['-2.50', '2.00', '13.00', '3.00'], 'total' => '15.50']);
+    expect($entry->fresh()->scores)->toBeNull();
+    expect($card->fresh()->revision)->toBe(1);
+});
+
+test('invalid preview values do not save and validation keeps the draft available', function () {
+    $night = scorecardNight();
+    $card = startScorecard($night);
+    $entry = $card->entries()->sole();
+    $page = Livewire::actingAs($night->host)->test('pages::scorecards.show', ['scorecard' => $card])->call('editEntry', $entry->id);
+
+    $page->set('scores', ['bad', '', '', '', '', ''])->set('tieValue', '0');
+    expect($page->instance()->preview)->toBeNull();
+    $page->call('saveEntry')->assertHasErrors('scores.0')->assertSet('editingEntryId', $entry->id)->assertSet('scores.0', 'bad');
+    expect($entry->fresh()->scores)->toBeNull();
+});
+
+test('polling preserves a draft and identifies conflicting saved scores', function () {
+    $night = scorecardNight();
+    $card = startScorecard($night);
+    $entry = $card->entries()->sole();
+    $page = Livewire::actingAs($night->host)->test('pages::scorecards.show', ['scorecard' => $card])->call('editEntry', $entry->id)
+        ->set('scores', ['9', '0', '0', '0', '0', '0'])->set('tieValue', '0');
+    enterCardScores($card, $night->host, $night->host_id, ['1', '0', '0', '0', '0', '0']);
+
+    $page->call('refreshCard')->assertSet('scores.0', '9')->assertSee('Saved scores changed')->assertSee('Reload saved entry');
+
+    expect($page->instance()->preview['total'])->toBe('9.00');
+    expect($entry->fresh()->scores[0])->toBe('1.00');
+});
+
+test('switching players or finalizing cannot discard an open draft', function () {
+    $night = scorecardNight();
+    $guest = scorecardGuest($night);
+    $card = startScorecard($night, [$night->host_id, $guest->id]);
+    $own = $card->entries()->where('user_id', $night->host_id)->sole();
+    $other = $card->entries()->where('user_id', $guest->id)->sole();
+    $page = Livewire::actingAs($night->host)->test('pages::scorecards.show', ['scorecard' => $card])->call('editEntry', $own->id)->set('scores.0', '9');
+
+    $page->call('editEntry', $other->id)->assertHasErrors('scores')->assertSet('editingEntryId', $own->id)->assertSet('scores.0', '9');
+    $page->call('finalize')->assertHasErrors('scorecard')->assertSet('editingEntryId', $own->id);
+
+    $this->assertDatabaseCount('game_plays', 0);
+    expect($own->fresh()->scores)->toBeNull();
+});
