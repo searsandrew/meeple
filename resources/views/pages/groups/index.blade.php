@@ -69,65 +69,72 @@ new #[Title('Groups')] class extends Component {
     }
 }; ?>
 
-<section class="mx-auto flex w-full max-w-6xl flex-col gap-8">
-    <div>
-        <flux:heading size="xl" level="1">{{ __('Your gaming groups') }}</flux:heading>
-        <flux:text class="mt-2">{{ __('Gather your people. Keep each gaming circle together and ready for the next game night.') }}</flux:text>
+<section class="flex min-w-0 flex-col gap-8">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="max-w-xl">
+            <p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('YOUR PEOPLE. YOUR TABLE.') }}</p>
+            <flux:heading size="xl" level="1" class="mt-2">{{ __('Your gaming groups') }}</flux:heading>
+            <flux:text class="mt-2">{{ __('Keep your gaming circles together. Pick a group, gather your people, and plan the next night.') }}</flux:text>
+        </div>
+        <flux:modal.trigger name="create-group"><flux:button variant="primary" icon="plus" class="min-h-11">{{ __('Create a group') }}</flux:button></flux:modal.trigger>
     </div>
 
     @if ($this->invitations->isNotEmpty())
-        <div class="space-y-4">
-            <flux:heading size="lg" level="2">{{ __('Invitations') }}</flux:heading>
+        <section class="space-y-3" aria-labelledby="invitations-heading">
+            <div class="flex flex-wrap items-center gap-2"><flux:heading size="lg" level="2" id="invitations-heading">{{ __('Invitations') }}</flux:heading><flux:badge color="orange" size="sm">{{ $this->invitations->count() }}</flux:badge></div>
             @foreach ($this->invitations as $invitation)
-                <flux:card wire:key="invitation-{{ $invitation->id }}" class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                        <flux:heading>{{ $invitation->group->name }}</flux:heading>
-                        <flux:text>{{ __('Invited by :name', ['name' => $invitation->group->owner->name]) }}</flux:text>
+                <flux:card wire:key="invitation-{{ $invitation->id }}" class="flex flex-col gap-4 rounded-2xl! border-t-4! border-t-coral! sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0 space-y-1">
+                        <p class="text-xs font-medium text-accent-content">{{ __('A place in the group is waiting for you') }}</p>
+                        <flux:heading level="3" class="break-words">{{ $invitation->group->name }}</flux:heading>
+                        <flux:text class="break-words">{{ __('Invited by :name', ['name' => $invitation->group->owner->name]) }}</flux:text>
                     </div>
-                    <div class="flex gap-2">
-                        <flux:button wire:click="acceptInvitation({{ $invitation->id }})" variant="primary">{{ __('Accept') }}</flux:button>
-                        <flux:button wire:click="declineInvitation({{ $invitation->id }})" wire:confirm="{{ __('Decline this group invitation?') }}">{{ __('Decline') }}</flux:button>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <flux:button wire:click="acceptInvitation({{ $invitation->id }})" variant="primary" class="min-h-11">{{ __('Accept') }}</flux:button>
+                        <flux:button wire:click="declineInvitation({{ $invitation->id }})" wire:confirm="{{ __('Decline this group invitation?') }}" variant="ghost" class="min-h-11">{{ __('Decline') }}</flux:button>
                     </div>
                 </flux:card>
             @endforeach
-        </div>
+        </section>
     @endif
 
-    <div class="grid items-start gap-8 lg:grid-cols-3">
-        <div class="space-y-4 lg:col-span-2">
-            <flux:heading size="lg" level="2">{{ __('My groups') }}</flux:heading>
+    <section class="space-y-4" aria-labelledby="groups-heading">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <flux:heading size="lg" level="2" id="groups-heading">{{ __('My groups') }} <span class="ml-1 text-sm font-normal text-zinc-500">{{ $this->groups->count() }}</span></flux:heading>
+            <flux:link :href="route('friends.index')" wire:navigate>{{ __('Find gaming friends') }}</flux:link>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             @forelse ($this->groups as $group)
-                <flux:card wire:key="group-{{ $group->id }}" class="space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <flux:heading size="lg">{{ $group->name }}</flux:heading>
-                        <flux:badge size="sm">{{ $group->owner_id === auth()->id() ? __('Owner') : __('Member') }}</flux:badge>
+                <flux:card wire:key="group-{{ $group->id }}" class="flex min-w-0 flex-col gap-4 rounded-2xl!">
+                    <div class="flex items-start justify-between gap-3">
+                        <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"><flux:icon.user-group class="size-6" /></span>
+                        <flux:badge size="sm" :color="$group->owner_id === auth()->id() ? 'teal' : 'zinc'">{{ $group->owner_id === auth()->id() ? __('Owner') : __('Member') }}</flux:badge>
                     </div>
-                    @if ($group->description)
-                        <flux:text class="whitespace-pre-line break-words">{{ $group->description }}</flux:text>
-                    @endif
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <flux:text>{{ trans_choice(':count member|:count members', $group->member_count + 1) }} &middot; {{ __('Hosted by :name', ['name' => $group->owner->name]) }}</flux:text>
-                        <flux:button :href="route('groups.show', $group)" wire:navigate>{{ __('View group') }}</flux:button>
+                    <div class="min-w-0 space-y-2">
+                        <flux:heading size="lg" level="3" class="break-words"><flux:link :href="route('groups.show', $group)" wire:navigate class="text-zinc-900! no-underline! hover:underline! dark:text-white!">{{ $group->name }}</flux:link></flux:heading>
+                        @if ($group->description)<flux:text class="line-clamp-3 break-words">{{ $group->description }}</flux:text>@endif
+                    </div>
+                    <div class="mt-auto space-y-4">
+                        <div class="space-y-1"><p class="text-sm font-medium">{{ trans_choice(':count member|:count members', $group->member_count + 1) }}</p><flux:text size="sm" class="break-words">{{ __('Hosted by :name', ['name' => $group->owner->name]) }}</flux:text></div>
+                        <flux:button :href="route('groups.show', $group)" wire:navigate icon-trailing="arrow-right" class="min-h-11 w-full">{{ __('View group') }}</flux:button>
                     </div>
                 </flux:card>
             @empty
-                <flux:card class="space-y-2">
-                    <flux:heading>{{ __('Your next game night starts with a group') }}</flux:heading>
-                    <flux:text>{{ __('Create your first group, or accept an invitation from a friend.') }}</flux:text>
+                <flux:card class="flex flex-col items-center gap-4 rounded-2xl! py-10! text-center md:col-span-2 xl:col-span-3">
+                    <span class="rounded-2xl bg-amber-100 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200"><flux:icon.user-group class="size-8" /></span>
+                    <flux:heading size="lg">{{ __('Your next game night starts with a group') }}</flux:heading>
+                    <flux:text class="max-w-md">{{ __('Create your first group, or accept an invitation from a friend.') }}</flux:text>
+                    <flux:modal.trigger name="create-group"><flux:button variant="primary" class="min-h-11">{{ __('Create your first group') }}</flux:button></flux:modal.trigger>
                 </flux:card>
             @endforelse
         </div>
-
-        <flux:card class="space-y-5">
-            <div>
-                <flux:heading size="lg" level="2">{{ __('Create a group') }}</flux:heading>
-                <flux:text class="mt-1">{{ __('You will be the owner and first member.') }}</flux:text>
-            </div>
-            <form wire:submit="createGroup" class="space-y-5">
+    </section>
+    <flux:modal name="create-group" class="w-full max-w-lg! min-w-0! space-y-5">
+        <div><flux:heading size="lg" level="2">{{ __('Create a group') }}</flux:heading><flux:text class="mt-2">{{ __('You will be the owner and first member.') }}</flux:text></div>
+        <form wire:submit="createGroup" class="space-y-5">
                 <flux:input wire:model="name" :label="__('Group name')" placeholder="{{ __('Saturday strategists') }}" maxlength="100" required />
                 <flux:textarea wire:model="description" :label="__('Description (optional)')" rows="3" maxlength="2000" />
-                <flux:button type="submit" variant="primary" class="w-full">{{ __('Create group') }}</flux:button>
+                <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Create group') }}</flux:button>
             </form>
-        </flux:card>
-    </div>
+    </flux:modal>
 </section>

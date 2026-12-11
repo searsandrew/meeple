@@ -136,44 +136,56 @@ new #[Title('Friends')] class extends Component {
     }
 }; ?>
 
-<section class="mx-auto flex w-full max-w-5xl flex-col gap-6">
-    <div class="space-y-2">
-        <flux:heading size="xl" level="1">{{ __('Friends') }}</flux:heading>
-        <flux:text>{{ __('Your player number is #:number. Share it with a friend to help them find you.', ['number' => auth()->id()]) }}</flux:text>
-        <flux:text>{{ __('Find players by name or player number. Email addresses stay private. Requests appear here; both players must agree to become friends.') }}</flux:text>
+<section class="flex min-w-0 flex-col gap-6">
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="max-w-xl space-y-2">
+            <p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('GOOD GAMES START WITH GOOD COMPANY.') }}</p>
+            <flux:heading size="xl" level="1">{{ __('Friends') }}</flux:heading>
+            <flux:text>{{ __('Find your people, accept requests, and bring your friends into a gaming group.') }}</flux:text>
+        </div>
+        <div class="flex flex-wrap items-center gap-4"><flux:button href="#find-players" icon="magnifying-glass" class="min-h-11">{{ __('Find players') }}</flux:button><div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 dark:border-amber-900 dark:bg-amber-950">
+            <p class="text-xs font-medium text-zinc-600 dark:text-zinc-300">{{ __('Your player number') }}</p><p class="mt-1 text-xl font-semibold text-amber-950 dark:text-amber-200">#{{ auth()->id() }}</p>
+        </div></div>
     </div>
     <flux:error name="friendship" />
-    <flux:card class="space-y-5">
+    <div class="grid items-start gap-6 lg:grid-cols-3">
+    <flux:card class="min-w-0 space-y-5 rounded-2xl! lg:col-span-2">
         <div class="flex flex-wrap items-center justify-between gap-3"><flux:heading size="lg" level="2">{{ __('Your connections') }}</flux:heading><flux:link :href="route('groups.index')" wire:navigate>{{ __('Manage gaming groups') }}</flux:link></div>
-        <flux:select wire:model.live="view" :label="__('Show connections')"><flux:select.option value="friends">{{ __('Friends') }}</flux:select.option><flux:select.option value="incoming">{{ __('Incoming requests (:count)', ['count' => $this->incomingCount]) }}</flux:select.option><flux:select.option value="outgoing">{{ __('Sent requests') }}</flux:select.option></flux:select>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="{{ __('Show connections') }}">
+            <flux:button wire:click="$set('view', 'friends')" :variant="$view === 'friends' ? 'primary' : 'outline'" :aria-pressed="$view === 'friends' ? 'true' : 'false'" class="min-h-11">{{ __('Friends') }}</flux:button>
+            <flux:button wire:click="$set('view', 'incoming')" :variant="$view === 'incoming' ? 'primary' : 'outline'" :aria-pressed="$view === 'incoming' ? 'true' : 'false'" class="min-h-11">{{ __('Requests (:count)', ['count' => $this->incomingCount]) }}</flux:button>
+            <flux:button wire:click="$set('view', 'outgoing')" :variant="$view === 'outgoing' ? 'primary' : 'outline'" :aria-pressed="$view === 'outgoing' ? 'true' : 'false'" class="min-h-11">{{ __('Sent') }}</flux:button>
+        </div>
         <flux:text>{{ __('Invite accepted friends from a group’s page. Removing a friendship does not remove either player from existing groups.') }}</flux:text>
         @forelse ($this->relationships as $relationship)
-            @php($other = $relationship->user_id === auth()->id() ? $relationship->secondUser : $relationship->firstUser)
-            <div wire:key="friendship-{{ $relationship->id }}" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-700">
-                <div class="min-w-0"><flux:heading class="break-words">{{ $other->name }}</flux:heading><flux:text>#{{ $other->id }}</flux:text></div>
+            @php
+                $other = $relationship->user_id === auth()->id() ? $relationship->secondUser : $relationship->firstUser;
+            @endphp
+            <div wire:key="friendship-{{ $relationship->id }}" class="flex min-w-0 flex-col gap-4 rounded-xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700">
+                <div class="flex min-w-0 items-center gap-3"><span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200" aria-hidden="true"><flux:icon.user class="size-5" /></span><div class="min-w-0"><flux:heading level="3" class="break-words">{{ $other->name }}</flux:heading><flux:text size="sm">#{{ $other->id }}</flux:text></div></div>
                 <div class="flex flex-wrap gap-2">
                     @if ($relationship->accepted_at)
-                        <flux:button wire:click="remove({{ $relationship->id }})" wire:confirm="{{ __('Remove this friendship? Group memberships will stay unchanged.') }}">{{ __('Remove friend') }}</flux:button>
+                        <flux:button variant="ghost" class="min-h-11" wire:click="remove({{ $relationship->id }})" wire:confirm="{{ __('Remove this friendship? Group memberships will stay unchanged.') }}">{{ __('Remove friend') }}</flux:button>
                     @elseif ($relationship->requested_by === auth()->id())
-                        <flux:badge>{{ __('Awaiting response') }}</flux:badge><flux:button wire:click="cancel({{ $relationship->id }})">{{ __('Cancel request') }}</flux:button>
+                        <flux:badge>{{ __('Awaiting response') }}</flux:badge><flux:button class="min-h-11" wire:click="cancel({{ $relationship->id }})">{{ __('Cancel request') }}</flux:button>
                     @else
-                        <flux:button wire:click="accept({{ $relationship->id }})" variant="primary">{{ __('Accept request') }}</flux:button><flux:button wire:click="decline({{ $relationship->id }})">{{ __('Decline request') }}</flux:button>
+                        <flux:button class="min-h-11" wire:click="accept({{ $relationship->id }})" variant="primary">{{ __('Accept request') }}</flux:button><flux:button class="min-h-11" wire:click="decline({{ $relationship->id }})">{{ __('Decline request') }}</flux:button>
                     @endif
                 </div>
             </div>
         @empty
-            <flux:text>{{ $view === 'incoming' ? __('No incoming requests.') : ($view === 'outgoing' ? __('No sent requests.') : __('No friends yet. Find your gaming friends below.')) }}</flux:text>
+            <div class="rounded-xl bg-canvas p-5 dark:bg-zinc-800"><flux:text>{{ $view === 'incoming' ? __('No incoming requests.') : ($view === 'outgoing' ? __('No sent requests.') : __('No friends yet. Search for a player to get started.')) }}</flux:text></div>
         @endforelse
         {{ $this->relationships->links() }}
     </flux:card>
-    <flux:card class="space-y-5">
-        <flux:heading size="lg" level="2">{{ __('Find players') }}</flux:heading>
-        <form wire:submit="search" class="space-y-3"><flux:input wire:model="searchTerm" :label="__('Player name or #number')" :description="__('Use at least 3 characters of their name, or their exact player number.')" maxlength="100" /><flux:button type="submit" variant="primary">{{ __('Search players') }}</flux:button></form>
+    <flux:card class="min-w-0 space-y-5 rounded-2xl! border-t-4! border-t-coral!" id="find-players">
+        <div><flux:heading size="lg" level="2">{{ __('Find players') }}</flux:heading><flux:text size="sm" class="mt-2">{{ __('Share your player number with a friend. Email addresses stay private.') }}</flux:text></div>
+        <form wire:submit="search" class="space-y-3"><flux:input wire:model="searchTerm" :label="__('Player name or #number')" :description="__('Use at least 3 characters of their name, or their exact player number.')" maxlength="100" /><flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Search players') }}</flux:button></form>
         @if ($searchQuery !== '')
             @forelse ($this->searchResults as $player)
-                <div wire:key="found-player-{{ $player->id }}" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-700">
+                <div wire:key="found-player-{{ $player->id }}" class="flex min-w-0 flex-col gap-4 rounded-xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700">
                     <div class="min-w-0"><flux:heading class="break-words">{{ $player->name }}</flux:heading><flux:text>#{{ $player->id }}</flux:text></div>
-                    @if (isset($this->searchStates[$player->id]))<flux:badge>{{ $this->searchStates[$player->id] }}</flux:badge>@else<flux:button wire:click="sendRequest({{ $player->id }})">{{ __('Send friend request') }}</flux:button>@endif
+                    @if (isset($this->searchStates[$player->id]))<flux:badge>{{ $this->searchStates[$player->id] }}</flux:badge>@else<flux:button class="min-h-11" wire:click="sendRequest({{ $player->id }})">{{ __('Send friend request') }}</flux:button>@endif
                 </div>
             @empty
                 <flux:text>{{ __('No players found. Ask your friend for their player number and make sure they have verified their account.') }}</flux:text>
@@ -181,4 +193,5 @@ new #[Title('Friends')] class extends Component {
             {{ $this->searchResults->links() }}
         @endif
     </flux:card>
+    </div>
 </section>
