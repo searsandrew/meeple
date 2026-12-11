@@ -445,3 +445,26 @@ test('filtering a paginated collection returns to the first page', function () {
 
     $page->set('collectionSearch', 'Game 00')->assertSee('Game 00')->assertDontSee('Game 24')->assertSet('paginators.collectionPage', 1);
 });
+
+test('successful collection responses are shared and cached for one hour', function () {
+    Http::fake(['boardgamegeek.com/xmlapi2/collection*' => Http::response(ownedCollectionXml(ownedGameXml()))]);
+    $bgg = app(BoardGameGeek::class);
+
+    $first = $bgg->collection(' BoardGamer ');
+    expect($bgg->collection('boardgamer'))->toBe($first);
+    Http::assertSentCount(1);
+    $this->travel(61)->minutes();
+    expect($bgg->collection('boardgamer'))->toBe($first);
+    Http::assertSentCount(2);
+});
+
+test('empty collections are cached but unfinished exports are retried', function () {
+    Http::fake(['boardgamegeek.com/xmlapi2/collection*' => Http::sequence()->push('Preparing', 202)->push('<items totalitems="0"/>')]);
+    $bgg = app(BoardGameGeek::class);
+
+    expect($bgg->collection('boardgamer'))->toBeNull();
+    $this->travel(30)->seconds();
+    expect($bgg->collection('boardgamer'))->toBe([]);
+    expect($bgg->collection('boardgamer'))->toBe([]);
+    Http::assertSentCount(2);
+});

@@ -155,3 +155,28 @@ test('oversized XML responses do not enter the catalog', function () {
 
     $this->assertDatabaseCount('games', 0);
 });
+
+test('upstream rate limits pause every endpoint while cached searches remain usable', function (int $status, string $retryAfter, int $delay) {
+    $this->travelTo('2026-12-11 12:00:00 UTC');
+    Http::fake([
+        'boardgamegeek.com/xmlapi2/search*' => Http::sequence()->push(bggSearchXml())->push('Busy', $status, ['Retry-After' => $retryAfter])->push(bggSearchXml()),
+        'boardgamegeek.com/xmlapi2/thing*' => Http::response(bggGameXml()),
+    ]);
+    $bgg = app(BoardGameGeek::class);
+    $bgg->search('Cascadia');
+    $this->travel(6)->seconds();
+
+    expect(fn () => $bgg->search('Wingspan'))->toThrow(ValidationException::class);
+    expect($bgg->search('cascadia'))->toHaveCount(2);
+    expect(fn () => $bgg->import(295947))->toThrow(ValidationException::class);
+    Http::assertSentCount(2);
+    $this->travel($delay)->seconds();
+    expect($bgg->search('Wingspan'))->toHaveCount(2);
+    Http::assertSentCount(3);
+})->with([
+    'seconds' => [429, '120', 120],
+    'HTTP date' => [429, 'Fri, 11 Dec 2026 12:02:06 GMT', 120],
+    'missing header' => [429, '', 60],
+    'invalid header' => [429, 'invalid', 60],
+    'server asks to wait' => [503, '90', 90],
+]);

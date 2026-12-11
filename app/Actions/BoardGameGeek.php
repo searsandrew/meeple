@@ -76,6 +76,23 @@ class BoardGameGeek
     /** @return list<CollectionGame>|null */
     public function collection(string $username): ?array
     {
+        $username = trim($username);
+        $key = 'bgg:collection:'.hash('sha256', mb_strtolower($username));
+        if (($cached = Cache::get($key)) !== null) {
+            return $cached;
+        }
+        try {
+            return Cache::lock($key.':lock', 20)->block(1, function () use ($key, $username): ?array {
+                return Cache::remember($key, 3600, fn (): ?array => $this->fetchCollection($username));
+            });
+        } catch (LockTimeoutException) {
+            $this->unavailable();
+        }
+    }
+
+    /** @return list<CollectionGame>|null */
+    private function fetchCollection(string $username): ?array
+    {
         $xml = $this->request('collection', ['username' => $username, 'own' => 1, 'stats' => 1]);
         if ($xml === null) {
             return null;
@@ -118,6 +135,9 @@ class BoardGameGeek
         }
         try {
             return Cache::lock('bgg:request-lock', 20)->block(1, function () use ($endpoint, $parameters): ?SimpleXMLElement {
+                if ((int) Cache::get('bgg:retry-after', 0) > now()->getTimestamp()) {
+                    $this->unavailable();
+                }
                 $wait = max(0, min(5000, (int) Cache::get('bgg:last-request', 0) + 5000 - now()->getTimestampMs()));
                 if ($wait > 0) {
                     Sleep::for($wait)->milliseconds();
@@ -139,6 +159,13 @@ class BoardGameGeek
                 ->connectTimeout(3)->timeout(8)->withoutRedirecting()
                 ->get('https://boardgamegeek.com/xmlapi2/'.$endpoint, $parameters);
         } catch (ConnectionException) {
+            $this->unavailable();
+        }
+        if ($response->status() === 429 || ($response->status() === 503 && $response->header('Retry-After') !== '')) {
+            $retryAfter = $response->header('Retry-After');
+            $delay = ctype_digit($retryAfter) ? (int) $retryAfter : max(0, (strtotime($retryAfter) ?: 0) - now()->getTimestamp());
+            $delay = max(60, $delay);
+            Cache::put('bgg:retry-after', now()->getTimestamp() + $delay, $delay);
             $this->unavailable();
         }
         if ($endpoint === 'collection' && $response->status() === 202) {
