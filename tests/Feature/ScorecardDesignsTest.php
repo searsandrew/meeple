@@ -391,3 +391,47 @@ test('category controls keep one category and ignore moves past the ends', funct
     $page->call('removeCategory', 0)->assertCount('rows', 1)->call('moveCategory', 0, -1)->assertSet('rows.0.label', 'Points')
         ->call('moveCategory', 0, 1)->assertCount('rows', 1);
 });
+
+test('directory sample scoring uses reusable rules without creating a sheet or changing the design', function () {
+    $design = publishedDesign(scoringDesign([
+        'Coins' => scoringRule('count', ['inputs' => ['Coin count'], 'divisor' => 3]),
+        'Fields' => scoringRule('threshold', ['inputs' => ['Field count'], 'thresholds' => [['minimum' => 0, 'points' => '-1'], ['minimum' => 5, 'points' => '4']]]),
+        'Penalties' => scoringRule(overrides: ['inputs' => ['Penalty points']]),
+    ]));
+    $definition = $design->definition;
+
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.show', ['template' => $design])->set('sampleValues', ['8', '6', '-2.50']);
+
+    expect($page->instance()->sampleResult)->toBe(['scores' => ['2.00', '4.00', '-2.50'], 'total' => '3.50']);
+    expect($design->fresh()->definition)->toBe($definition);
+    $this->assertDatabaseCount('scorecards', 0);
+    $this->assertDatabaseCount('game_plays', 0);
+});
+
+test('invalid sample values clear the preview and a corrected value recalculates it', function () {
+    $design = publishedDesign();
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.show', ['template' => $design]);
+
+    $page->set('sampleValues', ['bad']);
+    expect($page->instance()->sampleResult)->toBeNull();
+    $page->set('sampleValues', ['0']);
+    expect($page->instance()->sampleResult['total'])->toBe('0.00');
+});
+
+test('an open sample calculator loses access when its design becomes private', function () {
+    $design = publishedDesign();
+    $page = Livewire::actingAs(User::factory()->create())->test('pages::scorecard-designs.show', ['template' => $design]);
+    $design->published_at = null;
+    $design->save();
+
+    $page->set('sampleValues', ['5'])->assertNotFound();
+});
+
+test('edition notes remain escaped on directory cards', function () {
+    $design = publishedDesign();
+    $design->description = '<script>edition()</script>';
+    $design->save();
+
+    $this->actingAs(User::factory()->create())->get(route('scorecard-designs.index'))->assertOk()
+        ->assertSee('&lt;script&gt;edition()', false)->assertDontSee('<script>edition()</script>', false);
+});
