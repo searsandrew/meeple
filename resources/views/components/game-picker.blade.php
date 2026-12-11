@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\BoardGameGeek;
+use App\Actions\ManageGameLibrary;
 use App\Models\Game;
 use App\Models\GameNight;
 use App\Models\Group;
@@ -24,6 +25,22 @@ new class extends Component {
 
     #[Locked]
     public ?int $gameNightId = null;
+
+    public string $gameName = '';
+
+    public function addManualGame(ManageGameLibrary $library): void
+    {
+        $this->authorizeSelection();
+        $this->validateSelection();
+        if (count($this->value) >= 20) {
+            throw ValidationException::withMessages(['gameName' => __('Choose up to 20 games for a game night.')]);
+        }
+        $game = $library->add(Auth::user(), $this->gameName);
+        $this->value = array_values(array_unique([...$this->value, $game->id]));
+        $this->reset('gameName');
+        $this->resetValidation('gameName');
+        unset($this->selectedGames, $this->collectionGames);
+    }
 
     public string $bggSearch = '';
     public string $collectionSearch = '';
@@ -49,7 +66,7 @@ new class extends Component {
         $this->authorizeSelection();
         $this->validateSelection();
 
-        return Game::query()->whereIn('id', $this->value)->orderBy('name')->orderBy('id')->get();
+        return Game::query()->availableTo(Auth::user())->whereIn('id', $this->value)->orderBy('name')->orderBy('id')->get();
     }
 
     /** @return Collection<int, Game> */
@@ -144,7 +161,7 @@ new class extends Component {
         <flux:badge size="sm" color="teal">{{ count($value) }} / 20 {{ __('selected') }}</flux:badge>
     </div>
     <flux:text size="sm">{{ __('Choose games now or decide later. You can change the games for individual dates after creating a schedule.') }}</flux:text>
-    <section aria-label="{{ __('Selected BGG games') }}" aria-live="polite" class="space-y-3 rounded-xl bg-teal-50 p-3 dark:bg-teal-950">
+    <section aria-label="{{ __('Selected games') }}" aria-live="polite" class="space-y-3 rounded-xl bg-teal-50 p-3 dark:bg-teal-950">
         @forelse ($this->selectedGames as $game)
             <div wire:key="selected-game-{{ $game->id }}" class="flex items-center gap-3">
                 <x-game-artwork :game="$game" compact class="w-14" />
@@ -217,5 +234,9 @@ new class extends Component {
             @endif
         @endif
     </div>
+    <details>
+        <summary class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent-content">{{ __('Add a game without BGG') }}</summary>
+        <div class="space-y-3 pt-3"><flux:input wire:model="gameName" wire:keydown.enter.prevent="addManualGame" :label="__('Game name')" maxlength="255" /><flux:text size="sm">{{ __('This adds the game to your owned library and selects it for this event.') }}</flux:text><flux:button type="button" wire:click="addManualGame" class="min-h-11">{{ __('Add and select game') }}</flux:button></div>
+    </details>
     <x-bgg-attribution />
 </div>

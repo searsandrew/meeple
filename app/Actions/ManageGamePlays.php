@@ -87,7 +87,7 @@ class ManageGamePlays
             if (! $play->exists && RateLimiter::tooManyAttempts($key, 20)) {
                 throw ValidationException::withMessages(['play' => __('Please wait a minute before logging more plays.')]);
             }
-            $game = filled($data['gameId'] ?? null) ? Game::query()->whereKey($data['gameId'])->firstOrFail() : null;
+            $game = filled($data['gameId'] ?? null) ? Game::query()->availableTo($host)->whereKey($data['gameId'])->firstOrFail() : null;
             $play->fill(['game_name' => $game === null ? $data['gameName'] : $game->name, 'played_at' => $playedAt->utc(), 'outcome' => $outcome, 'notes' => trim($data['notes'] ?? '')]);
             $play->gameNight()->associate($event);
             $play->game()->associate($game);

@@ -7,7 +7,7 @@
     <livewire:game-picker wire:model="form.gameIds" :group-id="$groupId" :game-night-id="$gameNightId" />
     <flux:error name="form.gameIds" />
     <flux:error name="form.gameIds.*" />
-    <flux:textarea wire:model="form.games" :label="__('Other games / manual entry (optional)')" :description="__('Enter any games you cannot find on BGG, one per line. Existing game names are kept here. You can decide later.')" rows="3" maxlength="2000" />
+    <flux:textarea wire:model="form.games" :label="__('Other games / manual entry (optional)')" :description="__('Enter up to 20 games, one per line (255 characters each). Saving the event also adds these names to your owned library. You can decide later.')" rows="3" maxlength="2000" />
 
     @unless ($future)
         <flux:date-picker wire:model.live="form.date" :label="__('Date')" selectable-header with-today />

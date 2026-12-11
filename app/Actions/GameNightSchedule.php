@@ -20,6 +20,7 @@ class GameNightSchedule
     public function __construct(
         private GameNightAttendance $attendance,
         private NotifyGameNightChanges $notifications,
+        private ManageGameLibrary $library,
     ) {}
 
     /**
@@ -65,6 +66,7 @@ class GameNightSchedule
             $group = Group::query()->lockForUpdate()->findOrFail($group->id);
             Gate::forUser($host)->authorize('create', [GameNight::class, $group]);
             $dates = $this->dates($data);
+            $this->library->addFromEvent($host, $data['games']);
             $series = null;
             if ($data['frequency'] !== 'none') {
                 $first = CarbonImmutable::parse($data['date'], 'UTC');
@@ -101,6 +103,7 @@ class GameNightSchedule
             $gameNight = $this->lockGameNight($gameNight);
             Gate::forUser($host)->authorize('update', $gameNight);
             $this->validateScope($gameNight, $scope);
+            $this->library->addFromEvent($host, $data['games']);
 
             if ($scope === 'single') {
                 $this->attendance->checkCapacity($gameNight, $data['capacity']);

@@ -5,6 +5,7 @@ namespace App\Livewire\Forms;
 use App\Actions\GameNightSchedule;
 use App\Models\Game;
 use App\Models\GameNight;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
@@ -47,7 +48,7 @@ class GameNightForm extends Form
             'location' => ['required', 'string', 'max:255'],
             'games' => ['nullable', 'string', 'max:2000'],
             'gameIds' => ['array', 'max:20'],
-            'gameIds.*' => ['required', 'integer', 'distinct', 'exists:games,id'],
+            'gameIds.*' => ['required', 'integer', 'distinct', Rule::exists('games', 'id')->where(fn ($query) => $query->whereIn('id', Game::query()->availableTo(Auth::user())->select('id')))],
             'capacity' => ['required', 'integer', 'min:1', 'max:100'],
             'date' => ['required', 'date_format:Y-m-d'],
             'startTime' => ['required', 'date_format:H:i'],

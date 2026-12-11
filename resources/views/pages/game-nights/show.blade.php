@@ -129,7 +129,7 @@ new #[Title('Game night')] class extends Component {
                                     <img src="{{ $game->thumbnail_url }}" alt="{{ __('Cover of :game', ['game' => $game->name]) }}" loading="lazy" referrerpolicy="no-referrer" class="h-20 w-20 shrink-0 rounded-lg object-contain" />
                                 @endif
                                 <div class="min-w-0 space-y-1">
-                                    <flux:link :href="$game->bggUrl()" target="_blank" rel="noopener noreferrer" class="break-words">{{ $game->name }}</flux:link>
+                                    @if ($game->bgg_id)<flux:link :href="$game->bggUrl()" target="_blank" rel="noopener noreferrer" class="break-words">{{ $game->name }}</flux:link>@else<flux:heading class="break-words">{{ $game->name }}</flux:heading>@endif
                                     @if ($game->year_published)
                                         <flux:text>{{ $game->year_published }}</flux:text>
                                     @endif
@@ -139,7 +139,7 @@ new #[Title('Game night')] class extends Component {
                                     @if ($game->playing_time)
                                         <flux:text>{{ __('About :minutes minutes', ['minutes' => $game->playing_time]) }}</flux:text>
                                     @endif
-                                    <flux:text size="sm">{{ __('Game details from BoardGameGeek') }}</flux:text>
+                                    <flux:text size="sm">{{ $game->bgg_id ? __('Game details from BoardGameGeek') : __('Added from a player’s library') }}</flux:text>
                                 </div>
                             </div>
                         @endforeach

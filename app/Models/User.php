@@ -89,12 +89,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** @return BelongsToMany<Game, $this> */
     public function collectionGames(): BelongsToMany
     {
-        return $this->belongsToMany(Game::class)->orderBy('games.name')->orderBy('games.id');
+        return $this->belongsToMany(Game::class)->withPivot('manually_owned')->orderBy('games.name')->orderBy('games.id');
     }
 
     public function collectionImportInProgress(): bool
     {
-        return in_array($this->bgg_collection_status, [BggCollectionStatus::Queued, BggCollectionStatus::Waiting], true)
+        return in_array($this->bgg_collection_status, [BggCollectionStatus::Queued, BggCollectionStatus::Processing, BggCollectionStatus::Waiting], true)
             && $this->bgg_collection_requested_at?->gt(now()->subMinutes(15));
     }
 

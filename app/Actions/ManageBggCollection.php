@@ -31,7 +31,8 @@ class ManageBggCollection
             $user->bgg_collection_synced_at = null;
             $user->bgg_collection_error = null;
             $user->save();
-            $user->collectionGames()->detach();
+            $ids = $user->collectionGames()->whereNotNull('bgg_id')->wherePivot('manually_owned', false)->pluck('games.id');
+            $user->collectionGames()->detach($ids);
         }, 5);
     }
 

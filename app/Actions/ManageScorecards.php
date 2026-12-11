@@ -62,7 +62,7 @@ class ManageScorecards
             if (! $time || $time->format('Y-m-d\TH:i') !== $playedAt || $time->lt($event->starts_at) || $time->gt(now())) {
                 throw ValidationException::withMessages(['playedAt' => __('Choose a valid time between the event start and now, in the event timezone.')]);
             }
-            $game = $gameId === null ? null : Game::query()->findOrFail($gameId);
+            $game = $gameId === null ? null : Game::query()->availableTo($host)->findOrFail($gameId);
             $this->limit($host, 'cards');
             $card = new Scorecard(['game_name' => $game === null ? $definition['gameName'] : $game->name, 'definition' => $definition, 'played_at' => $time->utc()]);
             $card->gameNight()->associate($event);

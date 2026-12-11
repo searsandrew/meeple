@@ -38,6 +38,7 @@ class ImportBggCollection implements ShouldQueue
 
             return;
         }
+        $this->currentImport()->update(['bgg_collection_status' => BggCollectionStatus::Processing, 'bgg_collection_error' => null]);
         try {
             $games = $bgg->collection($this->username);
         } catch (ValidationException $exception) {
@@ -64,7 +65,8 @@ class ImportBggCollection implements ShouldQueue
                 Game::query()->upsert($chunk, ['bgg_id'], ['bgg_id']);
             }
             $ids = Game::query()->whereIn('bgg_id', array_column($games, 'bgg_id'))->pluck('id')->all();
-            $user->collectionGames()->sync($ids);
+            $manualIds = $user->collectionGames()->wherePivot('manually_owned', true)->pluck('games.id')->all();
+            $user->collectionGames()->sync([...$ids, ...$manualIds]);
             $user->bgg_collection_status = BggCollectionStatus::Ready;
             $user->bgg_collection_synced_at = now();
             $user->bgg_collection_error = null;
@@ -88,6 +90,6 @@ class ImportBggCollection implements ShouldQueue
     private function currentImport(): Builder
     {
         return User::query()->whereKey($this->userId)->where('bgg_import_token', $this->token)
-            ->where('bgg_username', $this->username)->whereIn('bgg_collection_status', [BggCollectionStatus::Queued, BggCollectionStatus::Waiting]);
+            ->where('bgg_username', $this->username)->whereIn('bgg_collection_status', [BggCollectionStatus::Queued, BggCollectionStatus::Processing, BggCollectionStatus::Waiting]);
     }
 }
