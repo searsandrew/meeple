@@ -46,6 +46,7 @@
             @endforeach
         </nav>
         @persist('toast')<flux:toast.group><flux:toast class="mb-24 lg:mb-0" /></flux:toast.group>@endpersist
+        <livewire:guided-walkthrough />
         @fluxScripts
     </body>
 </html>

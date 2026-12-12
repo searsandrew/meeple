@@ -25,6 +25,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property CarbonImmutable|null $bgg_collection_synced_at
  * @property bool $email_game_night_reminders
  * @property bool $email_game_night_updates
+ * @property int|null $onboarding_step
+ * @property string|null $onboarding_track
  * @property int $id
  * @property string $name
  * @property string $email
@@ -60,6 +62,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'onboarding_step' => 'integer',
             'email_game_night_reminders' => 'boolean',
             'email_game_night_updates' => 'boolean',
             'password' => 'hashed',
