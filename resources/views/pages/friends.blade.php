@@ -31,8 +31,8 @@ new #[Title('Friends')] class extends Component {
     {
         $this->searchTerm = trim($this->searchTerm);
         $this->validate(['searchTerm' => ['required', 'string', 'max:100']]);
-        if (mb_strlen($this->searchTerm) < 3 && ! preg_match('/^#[1-9][0-9]{0,14}$/', $this->searchTerm)) {
-            throw ValidationException::withMessages(['searchTerm' => __('Enter at least 3 characters of a name, or a player number such as #42.')]);
+        if (mb_strlen($this->searchTerm) < 3) {
+            throw ValidationException::withMessages(['searchTerm' => __('Enter at least 3 characters of a name, or an exact player code such as K7MX4R9D.')]);
         }
         $key = 'friend-search:'.Auth::id();
         if (RateLimiter::tooManyAttempts($key, 30)) {
@@ -47,11 +47,18 @@ new #[Title('Friends')] class extends Component {
     #[Computed]
     public function searchResults(): LengthAwarePaginator
     {
-        $query = User::query()->select(['id', 'name'])->whereNot('id', Auth::id())->whereNotNull('email_verified_at');
+        $query = User::query()->select(['id', 'name', 'player_code'])->whereNot('id', Auth::id())->whereNotNull('email_verified_at');
         if ($this->searchQuery === '') {
             $query->whereRaw('1 = 0');
-        } elseif (preg_match('/^#([1-9][0-9]{0,14})$/', $this->searchQuery, $match)) {
-            $query->whereKey((int) $match[1]);
+        } elseif (preg_match('/^#?([A-HJ-NP-Z2-9]{8})$/i', $this->searchQuery, $match)) {
+            $query->where(function (Builder $query) use ($match): void {
+                $query->where('player_code', strtoupper($match[1]));
+                if (! str_starts_with($this->searchQuery, '#')) {
+                    $query->orWhere('name', 'like', '%'.$match[1].'%');
+                }
+            });
+        } elseif (str_starts_with($this->searchQuery, '#')) {
+            $query->whereRaw('1 = 0');
         } else {
             $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $this->searchQuery);
             $query->whereRaw("name LIKE ? ESCAPE '!'", ['%'.$escaped.'%']);
@@ -93,9 +100,10 @@ new #[Title('Friends')] class extends Component {
         return Auth::user()->friendships()->whereNull('accepted_at')->where('requested_by', '!=', Auth::id())->count();
     }
 
-    public function sendRequest(int $userId, ManageFriendships $friendships): void
+    public function sendRequest(string $playerCode, ManageFriendships $friendships): void
     {
-        $friendships->request(Auth::user(), $userId);
+        $user = User::query()->where('player_code', strtoupper(trim($playerCode)))->firstOrFail();
+        $friendships->request(Auth::user(), $user->id);
         $this->refreshLists();
         Flux::toast(text: __('Friend request sent. They can respond from their Friends page.'));
     }
@@ -144,7 +152,7 @@ new #[Title('Friends')] class extends Component {
             <flux:text>{{ __('Find your people, accept requests, and bring your friends into a gaming group.') }}</flux:text>
         </div>
         <div class="flex flex-wrap items-center gap-4"><flux:button href="#find-players" icon="magnifying-glass" class="min-h-11">{{ __('Find players') }}</flux:button><div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-3 dark:border-amber-900 dark:bg-amber-950">
-            <p class="text-xs font-medium text-zinc-600 dark:text-zinc-300">{{ __('Your player number') }}</p><p class="mt-1 text-xl font-semibold text-amber-950 dark:text-amber-200">#{{ auth()->id() }}</p>
+            <flux:input readonly copyable :label="__('Your player code')" :value="auth()->user()->player_code" class="font-mono tracking-widest" />
         </div></div>
     </div>
     <flux:error name="friendship" />
@@ -179,16 +187,16 @@ new #[Title('Friends')] class extends Component {
         {{ $this->relationships->links() }}
     </flux:card>
     <flux:card class="min-w-0 space-y-5 rounded-2xl! border-t-4! border-t-coral!" id="find-players">
-        <div><flux:heading size="lg" level="2">{{ __('Find players') }}</flux:heading><flux:text size="sm" class="mt-2">{{ __('Share your player number with a friend. Email addresses stay private.') }}</flux:text></div>
-        <form wire:submit="search" class="space-y-3"><flux:input wire:model="searchTerm" :label="__('Player name or #number')" :description="__('Use at least 3 characters of their name, or their exact player number.')" maxlength="100" /><flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Search players') }}</flux:button></form>
+        <div><flux:heading size="lg" level="2">{{ __('Find players') }}</flux:heading><flux:text size="sm" class="mt-2">{{ __('Share your player code with a friend. Email addresses stay private.') }}</flux:text></div>
+        <form wire:submit="search" class="space-y-3"><flux:input wire:model="searchTerm" :label="__('Player name or code')" :description="__('Use at least 3 characters of their name, or their exact player code.')" maxlength="100" /><flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Search players') }}</flux:button></form>
         @if ($searchQuery !== '')
             @forelse ($this->searchResults as $player)
                 <div wire:key="found-player-{{ $player->id }}" class="flex min-w-0 flex-col gap-4 rounded-xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700">
-                    <div class="min-w-0"><flux:heading class="break-words">{{ $player->name }}</flux:heading><flux:text>#{{ $player->id }}</flux:text></div>
-                    @if (isset($this->searchStates[$player->id]))<flux:badge>{{ $this->searchStates[$player->id] }}</flux:badge>@else<flux:button class="min-h-11" wire:click="sendRequest({{ $player->id }})">{{ __('Send friend request') }}</flux:button>@endif
+                    <div class="min-w-0"><flux:heading class="break-words">{{ $player->name }}</flux:heading><flux:text>{{ $player->player_code }}</flux:text></div>
+                    @if (isset($this->searchStates[$player->id]))<flux:badge>{{ $this->searchStates[$player->id] }}</flux:badge>@else<flux:button class="min-h-11" wire:click="sendRequest('{{ $player->player_code }}')">{{ __('Send friend request') }}</flux:button>@endif
                 </div>
             @empty
-                <flux:text>{{ __('No players found. Ask your friend for their player number and make sure they have verified their account.') }}</flux:text>
+                <flux:text>{{ __('No players found. Ask your friend for their player code and make sure they have verified their account.') }}</flux:text>
             @endforelse
             {{ $this->searchResults->links() }}
         @endif

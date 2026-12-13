@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\GeneratePlayerCode;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -18,6 +20,7 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use LogicException;
 
 /**
  * @property BggCollectionStatus $bgg_collection_status
@@ -27,6 +30,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property bool $email_game_night_updates
  * @property int|null $onboarding_step
  * @property string|null $onboarding_track
+ * @property string $player_code
  * @property int $id
  * @property string $name
  * @property string $email
@@ -52,6 +56,51 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    protected static function booted(): void
+    {
+        static::updating(function (User $user): void {
+            if ($user->isDirty('player_code')) {
+                throw new LogicException('Player codes cannot be changed.');
+            }
+        });
+    }
+
+    public function usesUniqueIds(): bool
+    {
+        return true;
+    }
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['player_code'];
+    }
+
+    public function newUniqueId(): string
+    {
+        do {
+            $code = app(GeneratePlayerCode::class)->generate();
+        } while (static::query()->where('player_code', $code)->exists());
+
+        return $code;
+    }
+
+    /** @param Builder<static> $query */
+    protected function performInsert(Builder $query): bool
+    {
+        $attempts = 0;
+        while (true) {
+            try {
+                return $query->getConnection()->transaction(fn (): bool => parent::performInsert($query));
+            } catch (UniqueConstraintViolationException $exception) {
+                if (++$attempts >= 5 || ! static::query()->where('player_code', $this->player_code)->exists()) {
+                    throw $exception;
+                }
+                $this->player_code = $this->newUniqueId();
+            }
+        }
+    }
 
     /**
      * Get the attributes that should be cast.

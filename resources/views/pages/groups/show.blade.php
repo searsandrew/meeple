@@ -59,9 +59,9 @@ new #[Title('Gaming group')] class extends Component {
         $this->authorize('update', $this->group);
         $search = mb_substr(trim($this->friendSearch), 0, 100);
 
-        return Auth::user()->friends()->select(['users.id', 'users.name'])->whereNotNull('email_verified_at')
+        return Auth::user()->friends()->select(['users.id', 'users.name', 'users.player_code'])->whereNotNull('email_verified_at')
             ->whereDoesntHave('groupMemberships', fn ($query) => $query->where('group_id', $this->groupId))
-            ->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+            ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('player_code', strtoupper(ltrim($search, '#')))))
             ->orderBy('name')->orderBy('id')->limit(50)->get();
     }
 
@@ -165,9 +165,9 @@ new #[Title('Gaming group')] class extends Component {
         <flux:modal name="invite-players" class="w-full max-w-lg! min-w-0! space-y-5">
             <div><flux:heading size="lg" level="2">{{ __('Invite a friend') }}</flux:heading><flux:text class="mt-2">{{ __('Choose an accepted friend. They will receive an email and can accept from their Groups page.') }}</flux:text></div>
             <form wire:submit="inviteFriend" class="space-y-4">
-                        <flux:input wire:model.live.debounce.300ms="friendSearch" :label="__('Filter friends by name')" :description="__('Up to 50 friends who are not already members or invited.')" maxlength="100" />
+                        <flux:input wire:model.live.debounce.300ms="friendSearch" :label="__('Filter friends by name or code')" :description="__('Up to 50 friends who are not already members or invited.')" maxlength="100" />
                         <flux:select wire:model="friendId" :label="__('Friend')"><flux:select.option value="">{{ __('Choose a friend') }}</flux:select.option>
-                            @foreach ($this->availableFriends as $friend)<flux:select.option :value="$friend->id" wire:key="invite-friend-{{ $friend->id }}">{{ $friend->name }} · #{{ $friend->id }}</flux:select.option>@endforeach
+                            @foreach ($this->availableFriends as $friend)<flux:select.option :value="$friend->id" wire:key="invite-friend-{{ $friend->id }}">{{ $friend->name }} · {{ $friend->player_code }}</flux:select.option>@endforeach
                         </flux:select>
                         <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Invite selected friend') }}</flux:button>
                     </form>

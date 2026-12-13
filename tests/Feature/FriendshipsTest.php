@@ -32,7 +32,7 @@ test('players can find each other accept a request and join a group by friend in
     $friend = User::factory()->create(['name' => 'Taylor Gamer']);
     $group = Group::factory()->for($host, 'owner')->create();
 
-    Livewire::actingAs($host)->test('pages::friends')->set('searchTerm', 'Taylor')->call('search')->assertSee('Taylor Gamer')->call('sendRequest', $friend->id)->assertHasNoErrors()->assertSee('Request sent');
+    Livewire::actingAs($host)->test('pages::friends')->set('searchTerm', 'Taylor')->call('search')->assertSee('Taylor Gamer')->call('sendRequest', $friend->player_code)->assertHasNoErrors()->assertSee('Request sent');
     $request = Friendship::query()->sole();
     Livewire::actingAs($friend)->test('pages::friends')->set('view', 'incoming')->assertSee($host->name)->call('accept', $request->id)->assertHasNoErrors();
     expect($host->friends()->get()->modelKeys())->toBe([$friend->id]);
@@ -45,15 +45,15 @@ test('players can find each other accept a request and join a group by friend in
     $this->get(route('groups.show', $group))->assertOk();
 });
 
-test('search reveals names and player numbers without exposing or searching account email', function () {
+test('search reveals names and player codes without exposing or searching account email', function () {
     $actor = User::factory()->create();
     $target = User::factory()->create(['name' => 'Taylor Gamer', 'email' => 'private-target@example.com']);
     User::factory()->unverified()->create(['name' => 'Taylor Unverified']);
 
-    $page = Livewire::actingAs($actor)->test('pages::friends')->set('searchTerm', 'Taylor')->call('search')->assertSee('Taylor Gamer')->assertSee('#'.$target->id)
+    $page = Livewire::actingAs($actor)->test('pages::friends')->set('searchTerm', 'Taylor')->call('search')->assertSee('Taylor Gamer')->assertSee($target->player_code)
         ->assertDontSee('Taylor Unverified')->assertDontSee('private-target@example.com');
     $page->set('searchTerm', 'private-target@example.com')->call('search')->assertDontSee('Taylor Gamer')->assertSee('No players found');
-    $page->set('searchTerm', '#'.$target->id)->call('search')->assertSee('Taylor Gamer')->assertDontSee('private-target@example.com');
+    $page->set('searchTerm', $target->player_code)->call('search')->assertSee('Taylor Gamer')->assertDontSee('private-target@example.com');
 });
 
 test('search does not enumerate players before a query or find the searching player', function () {
@@ -61,7 +61,7 @@ test('search does not enumerate players before a query or find the searching pla
     User::factory()->create(['name' => 'Another Person']);
 
     $page = Livewire::actingAs($actor)->test('pages::friends')->assertDontSee('Another Person');
-    $page->set('searchTerm', '#'.$actor->id)->call('search')->assertSee('No players found');
+    $page->set('searchTerm', $actor->player_code)->call('search')->assertSee('No players found');
 });
 
 test('name search treats SQL wildcards as literal characters', function () {
@@ -88,12 +88,12 @@ test('search pagination preserves stable player identifiers for duplicate names'
 
 test('requesting oneself an unverified account or a missing account does not create a friendship', function (string $target) {
     $actor = User::factory()->create();
-    $id = match ($target) {
-        'self' => $actor->id,
-        'unverified' => User::factory()->unverified()->create()->id,
-        default => 999999,
+    $code = match ($target) {
+        'self' => $actor->player_code,
+        'unverified' => User::factory()->unverified()->create()->player_code,
+        default => 'NOTFOUND',
     };
-    $page = Livewire::actingAs($actor)->test('pages::friends')->call('sendRequest', $id);
+    $page = Livewire::actingAs($actor)->test('pages::friends')->call('sendRequest', $code);
     if ($target === 'self') {
         $page->assertHasErrors('friendship')->assertSee('cannot send yourself');
     } else {
@@ -108,7 +108,7 @@ test('duplicate requests and crossed requests require explicit acceptance', func
     $other = User::factory()->create();
     $request = $state === 'incoming' ? friendConnection($other, $actor) : friendConnection($actor, $other, $state === 'friends');
 
-    Livewire::actingAs($actor)->test('pages::friends')->call('sendRequest', $other->id)->assertHasErrors('friendship')->assertSee($message);
+    Livewire::actingAs($actor)->test('pages::friends')->call('sendRequest', $other->player_code)->assertHasErrors('friendship')->assertSee($message);
 
     $this->assertDatabaseCount('friendships', 1);
     expect($request->fresh()->accepted_at !== null)->toBe($state === 'friends');
@@ -203,7 +203,7 @@ test('request and search rate limits prevent further activity', function (string
     RateLimiter::increment($kind === 'request' ? 'friend-requests:'.$actor->id : 'friend-search:'.$actor->id, 60, $kind === 'request' ? 10 : 30);
     $page = Livewire::actingAs($actor)->test('pages::friends');
     if ($kind === 'request') {
-        $page->call('sendRequest', $target->id)->assertHasErrors('friendship')->assertSee('Please wait');
+        $page->call('sendRequest', $target->player_code)->assertHasErrors('friendship')->assertSee('Please wait');
     } else {
         $page->set('searchTerm', 'Player')->call('search')->assertHasErrors('searchTerm')->assertSee('Please wait');
     }
@@ -218,9 +218,9 @@ test('canceling or declining does not allow repeated requests to the same player
     $friendships->request($actor, $target->id);
     $friendships->decline($target, Friendship::query()->sole()->id);
 
-    Livewire::actingAs($actor)->test('pages::friends')->call('sendRequest', $target->id)->assertHasErrors('friendship')->assertSee('24 hours');
+    Livewire::actingAs($actor)->test('pages::friends')->call('sendRequest', $target->player_code)->assertHasErrors('friendship')->assertSee('24 hours');
     $this->travel(24)->hours();
-    Livewire::test('pages::friends')->call('sendRequest', $target->id)->assertHasNoErrors();
+    Livewire::test('pages::friends')->call('sendRequest', $target->player_code)->assertHasNoErrors();
 
     $this->assertDatabaseCount('friendships', 1);
 });
@@ -240,7 +240,7 @@ test('player names are escaped in search and connection lists', function () {
     $target = User::factory()->create(['name' => '<script>player()</script>']);
     friendConnection($actor, $target, true);
 
-    Livewire::actingAs($actor)->test('pages::friends')->set('searchTerm', '#'.$target->id)->call('search')
+    Livewire::actingAs($actor)->test('pages::friends')->set('searchTerm', $target->player_code)->call('search')
         ->assertSee('&lt;script&gt;player()', false)->assertDontSee('<script>player()</script>', false)->assertDontSee($target->email);
 });
 

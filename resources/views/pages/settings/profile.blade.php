@@ -87,6 +87,10 @@ new #[Title('Profile settings')] class extends Component {
     <flux:heading level="2" class="sr-only">{{ __('Profile settings') }}</flux:heading>
 
     <x-pages::settings.layout :heading="__('Profile')" :subheading="__('Update your name and email address')">
+        <div class="mt-6 space-y-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+            <flux:input readonly copyable :label="__('Your player code')" :value="auth()->user()->player_code" class="font-mono tracking-widest" />
+            <flux:text size="sm">{{ __('Share this code so friends can find you. It stays the same when you update your profile.') }}</flux:text>
+        </div>
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
