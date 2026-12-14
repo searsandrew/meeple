@@ -20,6 +20,9 @@ new #[Title('Gaming group')] class extends Component {
     public string $inviteEmail = '';
     public string $friendId = '';
     public string $friendSearch = '';
+    public bool $emailInviteOpen = false;
+    #[Locked]
+    public string $inviteFeedback = '';
 
     public function mount(Group $group): void
     {
@@ -65,22 +68,37 @@ new #[Title('Gaming group')] class extends Component {
             ->orderBy('name')->orderBy('id')->limit(50)->get();
     }
 
-    public function inviteFriend(InviteGroupMember $invitations): void
+    public function toggleInviteMethod(): void
+    {
+        $this->emailInviteOpen = ! $this->emailInviteOpen;
+        $this->inviteFeedback = '';
+        $this->resetValidation();
+    }
+
+    public function addFriend(InviteGroupMember $invitations): void
     {
         $this->authorize('update', $this->group);
+        $this->emailInviteOpen = false;
+        $this->inviteFeedback = '';
+        $this->resetValidation();
         $this->validate(['friendId' => ['required', 'integer', 'min:1']]);
         $invitations->byFriend($this->group, Auth::user(), (int) $this->friendId);
         $this->reset('friendId', 'friendSearch');
         unset($this->group, $this->availableFriends);
-        Flux::toast(variant: 'success', text: __('Invitation sent. Your friend can accept from Groups.'));
+        $this->inviteFeedback = __('Friend added. They can access the group now. We’ll notify them by email.');
+        Flux::toast(variant: 'success', text: $this->inviteFeedback);
     }
 
     public function inviteMember(InviteGroupMember $invitations): void
     {
-        $invitations->byEmail(Group::query()->findOrFail($this->groupId), Auth::user(), $this->inviteEmail);
+        $this->emailInviteOpen = true;
+        $this->inviteFeedback = '';
+        $this->resetValidation();
+        $added = $invitations->byEmail(Group::query()->findOrFail($this->groupId), Auth::user(), $this->inviteEmail);
         $this->reset('inviteEmail');
         unset($this->group, $this->availableFriends);
-        Flux::toast(variant: 'success', text: __('Invitation sent.'));
+        $this->inviteFeedback = $added ? __('Friend added. They can access the group now. We’ll notify them by email.') : __('Invitation sent. They can accept it from Groups.');
+        Flux::toast(variant: 'success', text: $this->inviteFeedback);
     }
 
     public function removeMember(int $membershipId, GameNightAttendance $attendance): void
@@ -122,7 +140,7 @@ new #[Title('Gaming group')] class extends Component {
         </div>
         @can('update', $this->group)
             <div class="flex flex-wrap gap-2">
-                <flux:modal.trigger name="invite-players"><flux:button variant="primary" icon="plus" class="min-h-11">{{ __('Invite players') }}</flux:button></flux:modal.trigger>
+                <flux:modal.trigger name="invite-players"><flux:button variant="primary" icon="plus" class="min-h-11">{{ __('Add players') }}</flux:button></flux:modal.trigger>
                 <flux:modal.trigger name="group-settings"><flux:button class="min-h-11">{{ __('Group settings') }}</flux:button></flux:modal.trigger>
             </div>
         @endcan
@@ -163,20 +181,36 @@ new #[Title('Gaming group')] class extends Component {
     @endif
     @can('update', $this->group)
         <flux:modal name="invite-players" class="w-full max-w-lg! min-w-0! space-y-5">
-            <div><flux:heading size="lg" level="2">{{ __('Invite a friend') }}</flux:heading><flux:text class="mt-2">{{ __('Choose an accepted friend. They will receive an email and can accept from their Groups page.') }}</flux:text></div>
-            <form wire:submit="inviteFriend" class="space-y-4">
-                        <flux:input wire:model.live.debounce.300ms="friendSearch" :label="__('Filter friends by name or code')" :description="__('Up to 50 friends who are not already members or invited.')" maxlength="100" />
-                        <flux:select wire:model="friendId" :label="__('Friend')"><flux:select.option value="">{{ __('Choose a friend') }}</flux:select.option>
-                            @foreach ($this->availableFriends as $friend)<flux:select.option :value="$friend->id" wire:key="invite-friend-{{ $friend->id }}">{{ $friend->name }} · {{ $friend->player_code }}</flux:select.option>@endforeach
-                        </flux:select>
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Invite selected friend') }}</flux:button>
-                    </form>
+            <div class="pr-8"><flux:heading size="lg" level="2">{{ __('Bring a player into your group') }}</flux:heading><flux:text class="mt-2">{{ __('Add an accepted friend straight away, or invite another registered player by email.') }}</flux:text></div>
+            @if ($errors->has('friendId') || $errors->has('inviteEmail'))
+                <flux:callout variant="danger" role="alert">
+                    <flux:callout.heading>{{ __('This player wasn’t added or invited') }}</flux:callout.heading>
+                    <flux:callout.text>@foreach (['friendId', 'inviteEmail'] as $field)@if ($errors->has($field))<p>{{ $errors->first($field) }}</p>@endif @endforeach</flux:callout.text>
+                </flux:callout>
+            @elseif ($inviteFeedback !== '')
+                <flux:callout variant="success" role="status"><flux:callout.text>{{ $inviteFeedback }}</flux:callout.text></flux:callout>
+            @endif
+            @if (! $emailInviteOpen)
+            <div><flux:heading level="3">{{ __('Add a friend') }}</flux:heading><flux:text size="sm" class="mt-2">{{ __('They will become a member immediately and receive an email notification. No second acceptance is needed.') }}</flux:text></div>
+            <form wire:submit="addFriend" class="space-y-4">
+                <flux:input wire:model.live.debounce.300ms="friendSearch" :label="__('Filter friends by name or code')" :description="__('Up to 50 friends who are not already members or invited.')" maxlength="100" />
+                <flux:select wire:model="friendId" :label="__('Friend')"><flux:select.option value="">{{ __('Choose a friend') }}</flux:select.option>
+                    @foreach ($this->availableFriends as $friend)<flux:select.option :value="$friend->id" wire:key="invite-friend-{{ $friend->id }}">{{ $friend->name }} · {{ $friend->player_code }}</flux:select.option>@endforeach
+                </flux:select>
+                <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Add selected friend') }}</flux:button>
+            </form>
             <flux:link :href="route('friends.index')" wire:navigate>{{ __('Find and manage friends') }}</flux:link>
-            <flux:separator />
-            <details><summary class="flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent-content">{{ __('Or invite by account email') }}</summary><div class="pt-3"><form wire:submit="inviteMember" class="space-y-4">
+            @else
+                <div id="group-email-invite" class="space-y-3" wire:key="group-email-invite">
+                    <flux:text size="sm">{{ __('Accepted friends join immediately. Other registered players receive an invitation to accept or decline.') }}</flux:text>
+                    <form wire:submit="inviteMember" class="space-y-4">
                         <flux:input wire:model="inviteEmail" :label="__('Account email')" type="email" required maxlength="255" />
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Send invitation') }}</flux:button>
-                    </form></div></details>
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Add or invite by email') }}</flux:button>
+                    </form>
+                </div>
+            @endif
+            <flux:separator />
+            <flux:button variant="ghost" wire:click="toggleInviteMethod" :aria-expanded="$emailInviteOpen ? 'true' : 'false'" aria-controls="group-email-invite" class="min-h-11 w-full whitespace-normal!">{{ $emailInviteOpen ? __('Choose an accepted friend instead') : __('Or use an account email') }}</flux:button>
         </flux:modal>
         <flux:modal name="group-settings" class="w-full max-w-lg! min-w-0! space-y-5">
             <flux:heading size="lg" level="2">{{ __('Group settings') }}</flux:heading>

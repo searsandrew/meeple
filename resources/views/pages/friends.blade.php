@@ -164,7 +164,7 @@ new #[Title('Friends')] class extends Component {
             <flux:button wire:click="$set('view', 'incoming')" :variant="$view === 'incoming' ? 'primary' : 'outline'" :aria-pressed="$view === 'incoming' ? 'true' : 'false'" class="min-h-11">{{ __('Requests (:count)', ['count' => $this->incomingCount]) }}</flux:button>
             <flux:button wire:click="$set('view', 'outgoing')" :variant="$view === 'outgoing' ? 'primary' : 'outline'" :aria-pressed="$view === 'outgoing' ? 'true' : 'false'" class="min-h-11">{{ __('Sent') }}</flux:button>
         </div>
-        <flux:text>{{ __('Invite accepted friends from a group’s page. Removing a friendship does not remove either player from existing groups.') }}</flux:text>
+        <flux:text>{{ __('Add accepted friends directly from a group’s page. Removing a friendship does not remove either player from existing groups.') }}</flux:text>
         @forelse ($this->relationships as $relationship)
             @php
                 $other = $relationship->user_id === auth()->id() ? $relationship->secondUser : $relationship->firstUser;

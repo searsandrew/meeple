@@ -5,7 +5,7 @@ use App\Models\Friendship;
 use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\User;
-use App\Notifications\GroupInvitation;
+use App\Notifications\GroupMemberAdded;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,7 +26,7 @@ test('friends page requires verified sign in', function () {
     $this->actingAs(User::factory()->unverified()->create())->get(route('friends.index'))->assertRedirect(route('verification.notice'));
 });
 
-test('players can find each other accept a request and join a group by friend invitation', function () {
+test('players can find each other accept a request and join a group directly', function () {
     Notification::fake();
     $host = User::factory()->create();
     $friend = User::factory()->create(['name' => 'Taylor Gamer']);
@@ -37,11 +37,11 @@ test('players can find each other accept a request and join a group by friend in
     Livewire::actingAs($friend)->test('pages::friends')->set('view', 'incoming')->assertSee($host->name)->call('accept', $request->id)->assertHasNoErrors();
     expect($host->friends()->get()->modelKeys())->toBe([$friend->id]);
     expect($friend->friends()->get()->modelKeys())->toBe([$host->id]);
-    Livewire::actingAs($host)->test('pages::groups.show', ['group' => $group])->set('friendId', (string) $friend->id)->call('inviteFriend')->assertHasNoErrors()->assertSet('friendId', '');
+    Livewire::actingAs($host)->test('pages::groups.show', ['group' => $group])->set('friendId', (string) $friend->id)->call('addFriend')->assertHasNoErrors()->assertSet('friendId', '');
     $membership = $group->memberships()->sole();
-    expect($membership->accepted_at)->toBeNull();
-    Notification::assertSentToTimes($friend, GroupInvitation::class, 1);
-    Livewire::actingAs($friend)->test('pages::groups.index')->call('acceptInvitation', $membership->id)->assertHasNoErrors();
+    expect($membership->accepted_at)->not->toBeNull();
+    Notification::assertSentToTimes($friend, GroupMemberAdded::class, 1);
+    $this->actingAs($friend);
     $this->get(route('groups.show', $group))->assertOk();
 });
 
@@ -256,7 +256,7 @@ test('only accepted verified friends can be invited by player id', function (str
         $target->save();
     }
 
-    Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])->set('friendId', (string) $target->id)->call('inviteFriend')->assertHasErrors('friendId');
+    Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])->set('friendId', (string) $target->id)->call('addFriend')->assertHasErrors('friendId');
 
     $this->assertDatabaseCount('group_memberships', 0);
     Notification::assertNothingSent();
@@ -268,7 +268,7 @@ test('group members cannot invite their friends into someone elses group', funct
     $target = User::factory()->create();
     friendConnection($member->user, $target, true);
 
-    Livewire::actingAs($member->user)->test('pages::groups.show', ['group' => $member->group])->set('friendId', (string) $target->id)->call('inviteFriend')->assertForbidden();
+    Livewire::actingAs($member->user)->test('pages::groups.show', ['group' => $member->group])->set('friendId', (string) $target->id)->call('addFriend')->assertForbidden();
 
     $this->assertDatabaseCount('group_memberships', 1);
     Notification::assertNothingSent();
@@ -282,7 +282,7 @@ test('a removed friend cannot be invited through an already open group form', fu
     $page = Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])->set('friendId', (string) $target->id);
     app(ManageFriendships::class)->remove($target, $friendship->id);
 
-    $page->call('inviteFriend')->assertHasErrors('friendId');
+    $page->call('addFriend')->assertHasErrors('friendId');
 
     $this->assertDatabaseCount('group_memberships', 0);
     Notification::assertNothingSent();
@@ -309,7 +309,7 @@ test('friend invitations do not duplicate pending or accepted group memberships'
     $membership = GroupMembership::factory()->create(['accepted_at' => $accepted ? now() : null]);
     friendConnection($membership->group->owner, $membership->user, true);
 
-    Livewire::actingAs($membership->group->owner)->test('pages::groups.show', ['group' => $membership->group])->set('friendId', (string) $membership->user_id)->call('inviteFriend')->assertHasErrors('friendId');
+    Livewire::actingAs($membership->group->owner)->test('pages::groups.show', ['group' => $membership->group])->set('friendId', (string) $membership->user_id)->call('addFriend')->assertHasErrors('friendId');
 
     $this->assertDatabaseCount('group_memberships', 1);
     Notification::assertNothingSent();
@@ -322,7 +322,7 @@ test('friend and email group invitations share one rate limit', function () {
     friendConnection($group->owner, $target, true);
     RateLimiter::increment('group-invitations:'.$group->owner_id, 60, 10);
 
-    Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])->set('friendId', (string) $target->id)->call('inviteFriend')->assertHasErrors('friendId')->assertSee('Please wait a minute');
+    Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])->set('friendId', (string) $target->id)->call('addFriend')->assertHasErrors('friendId')->assertSee('Please wait a minute');
 
     $this->assertDatabaseCount('group_memberships', 0);
     Notification::assertNothingSent();
