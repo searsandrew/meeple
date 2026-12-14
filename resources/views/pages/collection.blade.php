@@ -174,7 +174,7 @@ new #[Title('My collection')] class extends Component {
         <x-bgg-attribution />
     </section>
     <flux:modal name="add-owned-game" class="w-full max-w-lg! min-w-0! space-y-5">
-        <div><flux:heading size="lg" level="2">{{ __('Add a game to your library') }}</flux:heading><flux:text class="mt-2">{{ __('No BGG account needed. Your game stays in your library when you refresh or disconnect BGG.') }}</flux:text></div>
+        <div class="pr-10"><x-modal-heading>{{ __('Add a game to your library') }}</x-modal-heading><flux:text class="mt-2">{{ __('No BGG account needed. Your game stays in your library when you refresh or disconnect BGG.') }}</flux:text></div>
         <form wire:submit="addGame" class="space-y-4"><flux:input wire:model="gameName" :label="__('Game name')" maxlength="255" required /><flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Add owned game') }}</flux:button></form>
     </flux:modal>
 </section>

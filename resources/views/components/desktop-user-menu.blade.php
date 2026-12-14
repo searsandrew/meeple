@@ -21,7 +21,7 @@
         </div>
         <flux:menu.separator />
         <flux:menu.radio.group>
-            <flux:menu.item :href="route('profile.edit')" icon="cog" wire:navigate>
+            <flux:menu.item :href="route('profile.edit')" icon="cog" :aria-current="request()->routeIs('profile.edit') ? 'page' : null" wire:navigate>
                 {{ __('Settings') }}
             </flux:menu.item>
             <flux:menu.item as="button" x-data x-on:click="$dispatch('start-walkthrough')" icon="question-mark-circle">

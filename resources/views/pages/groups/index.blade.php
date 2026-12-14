@@ -132,7 +132,7 @@ new #[Title('Groups')] class extends Component {
         </div>
     </section>
     <flux:modal name="create-group" class="w-full max-w-lg! min-w-0! space-y-5">
-        <div><flux:heading size="lg" level="2">{{ __('Create a group') }}</flux:heading><flux:text class="mt-2">{{ __('You will be the owner and first member.') }}</flux:text></div>
+        <div class="pr-10"><x-modal-heading>{{ __('Create a group') }}</x-modal-heading><flux:text class="mt-2">{{ __('You will be the owner and first member.') }}</flux:text></div>
         <form wire:submit="createGroup" class="space-y-5">
                 <flux:input wire:model="name" :label="__('Group name')" placeholder="{{ __('Saturday strategists') }}" maxlength="100" required />
                 <flux:textarea wire:model="description" :label="__('Description (optional)')" rows="3" maxlength="2000" />

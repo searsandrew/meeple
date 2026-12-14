@@ -219,7 +219,7 @@ new #[Title('Profile settings')] class extends Component {
             <flux:text size="sm">{{ __('Share this code so friends can find you. It stays the same when you update your profile.') }}</flux:text>
         </div>
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
-            <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
+            <flux:input wire:model="name" :label="__('Name')" type="text" required autocomplete="name" />
 
             <div>
                 <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />

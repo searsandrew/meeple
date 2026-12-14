@@ -273,7 +273,7 @@ new #[Title('Gaming group')] class extends Component {
     @endif
     @can('update', $this->group)
         <flux:modal name="invite-players" class="w-full max-w-lg! min-w-0! space-y-5">
-            <div class="pr-8"><flux:heading size="lg" level="2">{{ __('Bring a player into your group') }}</flux:heading><flux:text class="mt-2">{{ __('Pick a friend, or send anyone an email invitation. New players can sign up and join this group from the link.') }}</flux:text></div>
+            <div class="pr-10"><x-modal-heading>{{ __('Bring a player into your group') }}</x-modal-heading><flux:text class="mt-2">{{ __('Pick a friend, or send anyone an email invitation. New players can sign up and join this group from the link.') }}</flux:text></div>
             <div class="grid grid-cols-2 gap-2" role="group" aria-label="{{ __('How to add a player') }}">
                 <flux:button wire:click="chooseInviteMethod(false)" :variant="$emailInviteOpen ? 'ghost' : 'primary'" :aria-pressed="$emailInviteOpen ? 'false' : 'true'">{{ __('Add a friend') }}</flux:button>
                 <flux:button wire:click="chooseInviteMethod(true)" :variant="$emailInviteOpen ? 'primary' : 'ghost'" :aria-pressed="$emailInviteOpen ? 'true' : 'false'">{{ __('Invite by email') }}</flux:button>
@@ -307,7 +307,7 @@ new #[Title('Gaming group')] class extends Component {
             @endif
         </flux:modal>
         <flux:modal name="group-settings" class="w-full max-w-lg! min-w-0! space-y-5">
-            <flux:heading size="lg" level="2">{{ __('Group settings') }}</flux:heading>
+            <x-modal-heading class="pr-10">{{ __('Group settings') }}</x-modal-heading>
             <form wire:submit="updateGroup" class="space-y-4">
                         <flux:input wire:model="name" :label="__('Group name')" maxlength="100" required />
                         <flux:textarea wire:model="description" :label="__('Description (optional)')" rows="3" maxlength="2000" />

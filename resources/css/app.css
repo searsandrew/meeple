@@ -16,7 +16,7 @@
     --color-zinc-200: #e5e5e5;
     --color-zinc-300: #d4d4d4;
     --color-zinc-400: #a3a3a3;
-    --color-zinc-500: #737373;
+    --color-zinc-500: #6b6b6b;
     --color-zinc-600: #525252;
     --color-zinc-700: #404040;
     --color-zinc-800: #262626;
@@ -32,6 +32,7 @@
 
 @layer theme {
     .dark {
+        --color-zinc-500: #737373;
         --color-accent: #5eead4;
         --color-accent-content: #5eead4;
         --color-accent-foreground: #042f2e;
@@ -63,10 +64,6 @@ select:focus[data-flux-control] {
     @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
 }
 
-/* \[:where(&)\]:size-4 {
-    @apply size-4;
-} */
-
 @layer base {
     .meeple-shell {
         color-scheme: light;
@@ -76,12 +73,82 @@ select:focus[data-flux-control] {
         color-scheme: dark;
     }
 
-    .meeple-shell :focus-visible {
-        outline: 2px solid var(--color-accent-content);
-        outline-offset: 3px;
-    }
-
     html {
         scroll-padding-top: 6rem;
+    }
+
+    .meeple-shell [data-flux-modal] ui-close > [data-flux-button-square] {
+        color: var(--color-zinc-600) !important;
+    }
+
+    .dark .meeple-shell [data-flux-modal] ui-close > [data-flux-button-square] {
+        color: var(--color-zinc-300) !important;
+    }
+}
+
+.meeple-shell :focus-visible,
+.meeple-shell [data-flux-menu-item][data-focus] {
+    outline: 2px solid var(--color-accent-content);
+    outline-offset: 3px;
+}
+
+.meeple-shell :is(a, button, input, select, textarea, [tabindex]) {
+    scroll-margin-block: 6rem calc(6rem + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 63.999rem), (pointer: coarse) {
+    .meeple-shell :is([data-flux-button], [data-flux-menu-item], [data-flux-navmenu-item], [data-flux-navlist-item], [data-flux-tab], [data-flux-radio-segmented]) {
+        min-height: 2.75rem;
+    }
+
+    .meeple-shell [data-flux-button-square] {
+        min-width: 2.75rem;
+    }
+
+    .meeple-shell [data-flux-radio-group-segmented] {
+        height: auto;
+    }
+
+    .meeple-shell [data-flux-radio-segmented] {
+        padding-inline: 0.5rem;
+    }
+}
+
+@media (max-width: 47.999rem) {
+    html {
+        scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+    }
+
+    .meeple-shell :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), select, textarea) {
+        font-size: 1rem;
+    }
+
+    .meeple-shell :is(input:not([type='checkbox'], [type='radio'], [type='hidden']), select) {
+        min-height: 2.75rem;
+    }
+
+    @layer base {
+        .meeple-shell [data-flux-modal] > dialog:not([data-flux-flyout], [data-flux-modal-overflow]) {
+            min-width: 0 !important;
+            max-width: calc(100vw - 2rem) !important;
+            max-height: calc(100dvh - 2rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 1.25rem;
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+
+    .meeple-shell *,
+    .meeple-shell *::before,
+    .meeple-shell *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

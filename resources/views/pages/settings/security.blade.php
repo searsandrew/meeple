@@ -288,6 +288,7 @@ new #[Title('Security settings')] class extends Component {
                                     icon="trash"
                                     icon:variant="outline"
                                     wire:click="confirmDelete({{ $passkey['id'] }})"
+                                    :aria-label="__('Remove passkey :name', ['name' => $passkey['name']])"
                                     class="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50"
                                 />
                             </div>
@@ -316,13 +317,13 @@ new #[Title('Security settings')] class extends Component {
     >
         <div class="space-y-6">
             <div class="space-y-2">
-                <flux:heading size="lg">{{ __('Remove passkey') }}</flux:heading>
+                <x-modal-heading class="pr-10">{{ __('Remove passkey') }}</x-modal-heading>
                 <flux:text>
                     {{ __('Are you sure you want to remove the passkey ":name"? You will no longer be able to use it to sign in.', ['name' => $deletingPasskeyName]) }}
                 </flux:text>
             </div>
 
-            <div class="flex gap-3 justify-end">
+            <div class="flex flex-wrap gap-3 justify-end">
                 <flux:button
                     variant="outline"
                     wire:click="closeDeleteModal"
