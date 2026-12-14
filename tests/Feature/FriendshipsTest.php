@@ -327,3 +327,18 @@ test('friend and email group invitations share one rate limit', function () {
     $this->assertDatabaseCount('group_memberships', 0);
     Notification::assertNothingSent();
 });
+
+test('connection cards display player codes instead of numeric ids in every list', function (string $view, bool $actorIsEarlierUser) {
+    $earlier = User::factory()->create();
+    $later = User::factory()->create();
+    $actor = $actorIsEarlierUser ? $earlier : $later;
+    $other = $actorIsEarlierUser ? $later : $earlier;
+    Friendship::factory()->create([
+        'user_id' => $earlier->id, 'friend_id' => $later->id,
+        'requested_by' => $view === 'incoming' ? $other->id : $actor->id,
+        'accepted_at' => $view === 'friends' ? now() : null,
+    ]);
+
+    Livewire::actingAs($actor)->test('pages::friends')->set('view', $view)
+        ->assertSee($other->player_code)->assertDontSee('#'.$other->id)->assertDontSee($other->email);
+})->with(['friends', 'incoming', 'outgoing'])->with([true, false]);

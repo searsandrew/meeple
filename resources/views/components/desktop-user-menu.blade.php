@@ -1,6 +1,7 @@
 <flux:dropdown position="bottom" align="end">
     <flux:profile
         :initials="auth()->user()->initials()"
+        :avatar="auth()->user()->avatarUrl()"
         :aria-label="__('Account menu')"
         class="min-h-11 min-w-11"
         data-test="account-menu-button"
@@ -10,6 +11,7 @@
         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
             <flux:avatar
                 :name="auth()->user()->name"
+                :src="auth()->user()->avatarUrl()"
                 :initials="auth()->user()->initials()"
             />
             <div class="grid min-w-0 flex-1 text-start text-sm leading-tight">

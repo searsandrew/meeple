@@ -199,14 +199,14 @@ new #[Title('Gaming group')] class extends Component {
         <div><flux:heading size="lg" level="2" id="people-heading">{{ __('People') }}</flux:heading><flux:text class="mt-1">{{ __('Group membership is separate from signing up for a game night.') }}</flux:text></div>
         <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             <flux:card class="flex min-w-0 items-center gap-3 rounded-2xl!">
-                <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200" aria-hidden="true"><flux:icon.user class="size-5" /></span>
+                <x-player-avatar :user="$this->group->owner" class="size-11 shrink-0" />
                 <div class="min-w-0 space-y-1"><flux:heading level="3" class="break-words">{{ $this->group->owner->name }}</flux:heading><flux:badge size="sm" color="teal">{{ __('Owner') }}</flux:badge></div>
             </flux:card>
             @foreach ($this->group->memberships->sortBy('id') as $membership)
                 @if ($membership->accepted_at || $this->group->owner_id === auth()->id())
                     <flux:card wire:key="membership-{{ $membership->id }}" class="flex min-w-0 flex-col justify-between gap-4 rounded-2xl!">
                         <div class="flex items-start gap-3">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" aria-hidden="true"><flux:icon.user class="size-5" /></span>
+                            <x-player-avatar :user="$membership->user" class="size-11 shrink-0" />
                             <div class="min-w-0 space-y-1"><flux:heading level="3" class="break-words">{{ $membership->user->name }}</flux:heading><flux:badge size="sm" :color="$membership->accepted_at ? 'teal' : 'orange'">{{ $membership->accepted_at ? __('Member') : __('Invited') }}</flux:badge></div>
                         </div>
                         @can('update', $this->group)

@@ -45,6 +45,7 @@
                 <flux:button :href="route($item['route'])" wire:navigate variant="ghost" :aria-current="$item['current'] ? 'page' : null" :class="'h-auto! min-h-14! rounded-xl! px-1! py-2! '.($item['current'] ? 'bg-teal-50! text-teal-800! dark:bg-teal-950! dark:text-teal-200!' : 'text-zinc-500! dark:text-zinc-400!')"><span class="flex flex-col items-center gap-1"><flux:icon :name="$item['icon']" class="size-5" /><span class="text-xs font-medium">{{ $item['mobile'] }}</span></span></flux:button>
             @endforeach
         </nav>
+        <footer class="mx-auto max-w-7xl px-4 pb-24 text-xs text-zinc-500 sm:px-6 lg:pb-6"><a href="https://unavatar.io" target="_blank" rel="noopener" class="underline underline-offset-4">{{ __('Avatars provided by Unavatar') }}</a></footer>
         @persist('toast')<flux:toast.group><flux:toast class="mb-24 lg:mb-0" /></flux:toast.group>@endpersist
         <livewire:guided-walkthrough />
         @fluxScripts

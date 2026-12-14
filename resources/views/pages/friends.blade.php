@@ -47,7 +47,7 @@ new #[Title('Friends')] class extends Component {
     #[Computed]
     public function searchResults(): LengthAwarePaginator
     {
-        $query = User::query()->select(['id', 'name', 'player_code'])->whereNot('id', Auth::id())->whereNotNull('email_verified_at');
+        $query = User::query()->select(['id', 'name', 'player_code', 'avatar_revision'])->whereNot('id', Auth::id())->whereNotNull('email_verified_at');
         if ($this->searchQuery === '') {
             $query->whereRaw('1 = 0');
         } elseif (preg_match('/^#?([A-HJ-NP-Z2-9]{8})$/i', $this->searchQuery, $match)) {
@@ -84,7 +84,7 @@ new #[Title('Friends')] class extends Component {
     #[Computed]
     public function relationships(): LengthAwarePaginator
     {
-        $query = Auth::user()->friendships()->with(['firstUser:id,name', 'secondUser:id,name']);
+        $query = Auth::user()->friendships()->with(['firstUser:id,name,player_code,avatar_revision,email,email_verified_at,share_email_with_friends', 'secondUser:id,name,player_code,avatar_revision,email,email_verified_at,share_email_with_friends']);
         if (in_array($this->view, ['incoming', 'outgoing'], true)) {
             $query->whereNull('accepted_at')->where('requested_by', $this->view === 'outgoing' ? '=' : '!=', Auth::id());
         } else {
@@ -170,7 +170,7 @@ new #[Title('Friends')] class extends Component {
                 $other = $relationship->user_id === auth()->id() ? $relationship->secondUser : $relationship->firstUser;
             @endphp
             <div wire:key="friendship-{{ $relationship->id }}" class="flex min-w-0 flex-col gap-4 rounded-xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700">
-                <div class="flex min-w-0 items-center gap-3"><span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200" aria-hidden="true"><flux:icon.user class="size-5" /></span><div class="min-w-0"><flux:heading level="3" class="break-words">{{ $other->name }}</flux:heading><flux:text size="sm">#{{ $other->id }}</flux:text></div></div>
+                <div class="flex min-w-0 items-center gap-3"><x-player-avatar :user="$other" class="size-11 shrink-0" /><div class="min-w-0"><flux:heading level="3" class="break-words">{{ $other->name }}</flux:heading><flux:text size="sm">{{ $other->player_code }}</flux:text>@if ($relationship->accepted_at && $other->share_email_with_friends && $other->hasVerifiedEmail())<flux:text size="sm" class="break-all"><a href="mailto:{{ $other->email }}" class="underline underline-offset-4">{{ $other->email }}</a></flux:text>@endif</div></div>
                 <div class="flex flex-wrap gap-2">
                     @if ($relationship->accepted_at)
                         <flux:button variant="ghost" class="min-h-11" wire:click="remove({{ $relationship->id }})" wire:confirm="{{ __('Remove this friendship? Group memberships will stay unchanged.') }}">{{ __('Remove friend') }}</flux:button>
@@ -192,7 +192,7 @@ new #[Title('Friends')] class extends Component {
         @if ($searchQuery !== '')
             @forelse ($this->searchResults as $player)
                 <div wire:key="found-player-{{ $player->id }}" class="flex min-w-0 flex-col gap-4 rounded-xl border border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-700">
-                    <div class="min-w-0"><flux:heading class="break-words">{{ $player->name }}</flux:heading><flux:text>{{ $player->player_code }}</flux:text></div>
+                    <div class="flex min-w-0 items-center gap-3"><x-player-avatar :user="$player" class="shrink-0" /><div class="min-w-0"><flux:heading class="break-words">{{ $player->name }}</flux:heading><flux:text>{{ $player->player_code }}</flux:text></div></div>
                     @if (isset($this->searchStates[$player->id]))<flux:badge>{{ $this->searchStates[$player->id] }}</flux:badge>@else<flux:button class="min-h-11" wire:click="sendRequest('{{ $player->player_code }}')">{{ __('Send friend request') }}</flux:button>@endif
                 </div>
             @empty

@@ -84,7 +84,7 @@
             </div>
         </section>
     </main>
-    <footer class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-teal-900/10 px-4 py-6 text-sm text-zinc-500 sm:px-6 lg:px-8 dark:border-white/10 dark:text-zinc-400"><p>{{ __('Meeple · Good company. Great games.') }}</p><p>{{ __('Made for the people around your table.') }}</p></footer>
+    <footer class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 border-t border-teal-900/10 px-4 py-6 text-sm text-zinc-500 sm:px-6 lg:px-8 dark:border-white/10 dark:text-zinc-400"><p>{{ __('Meeple · Good company. Great games.') }}</p><p>{{ __('Made for the people around your table.') }} <a href="https://unavatar.io" class="underline underline-offset-4" target="_blank" rel="noopener">{{ __('Avatars provided by Unavatar') }}</a></p></footer>
     @fluxScripts
 </body>
 </html>

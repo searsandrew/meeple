@@ -183,10 +183,10 @@ new class extends Component {
         <flux:card>
             <flux:accordion><flux:accordion.item :heading="__('Who is coming?')" expanded>
                 <div class="space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2"><flux:text class="break-words">{{ $this->gameNight->host->name }}</flux:text><flux:badge size="sm" color="violet">{{ __('Host') }}</flux:badge></div>
+                    <div class="flex flex-wrap items-center justify-between gap-2"><div class="flex min-w-0 items-center gap-2"><x-player-avatar :user="$this->gameNight->host" size="sm" /><flux:text class="break-words">{{ $this->gameNight->host->name }}</flux:text></div><flux:badge size="sm" color="violet">{{ __('Host') }}</flux:badge></div>
                     @foreach ($this->gameNight->invitations->sortBy([['queue_position', 'asc'], ['id', 'asc']]) as $guest)
                         @if (in_array($guest->status, [RsvpStatus::Going, RsvpStatus::Offered, RsvpStatus::Waitlisted]) || ($panel === 'all' && $this->gameNight->host_id === auth()->id() && $guest->status !== RsvpStatus::Revoked))
-                            <div wire:key="guest-{{ $guest->id }}" class="flex flex-wrap items-center justify-between gap-2"><flux:text class="break-words">{{ $guest->user->name }}</flux:text><flux:badge size="sm">{{ $guest->status->label() }}</flux:badge></div>
+                            <div wire:key="guest-{{ $guest->id }}" class="flex flex-wrap items-center justify-between gap-2"><div class="flex min-w-0 items-center gap-2"><x-player-avatar :user="$guest->user" size="sm" /><flux:text class="break-words">{{ $guest->user->name }}</flux:text></div><flux:badge size="sm">{{ $guest->status->label() }}</flux:badge></div>
                         @endif
                     @endforeach
                 </div>
@@ -213,7 +213,7 @@ new class extends Component {
                         <flux:heading level="3">{{ __('Manage invitations') }}</flux:heading>
                         @foreach ($this->gameNight->invitations as $guest)
                             @if ($guest->status !== RsvpStatus::Revoked)
-                                <div wire:key="manage-guest-{{ $guest->id }}" class="flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><flux:text class="break-words">{{ $guest->user->name }}</flux:text><flux:badge size="sm">{{ $guest->status->label() }}</flux:badge></div><flux:button size="sm" variant="ghost" wire:click="revoke({{ $guest->id }})" wire:confirm="{{ __('Revoke this invitation and release any held seat?') }}" :aria-label="__('Revoke invitation for :name', ['name' => $guest->user->name])">{{ __('Revoke') }}</flux:button></div>
+                                <div wire:key="manage-guest-{{ $guest->id }}" class="flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><div class="flex min-w-0 items-center gap-2"><x-player-avatar :user="$guest->user" size="sm" /><flux:text class="break-words">{{ $guest->user->name }}</flux:text></div><flux:badge size="sm">{{ $guest->status->label() }}</flux:badge></div><flux:button size="sm" variant="ghost" wire:click="revoke({{ $guest->id }})" wire:confirm="{{ __('Revoke this invitation and release any held seat?') }}" :aria-label="__('Revoke invitation for :name', ['name' => $guest->user->name])">{{ __('Revoke') }}</flux:button></div>
                             @endif
                         @endforeach
                     </div>

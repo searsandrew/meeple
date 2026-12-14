@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\AvatarSource;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 test('profile page is displayed', function () {
@@ -107,4 +109,20 @@ test('correct password must be provided to delete account', function () {
     $response->assertHasErrors(['password']);
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('deleting an account removes its uploaded photo', function () {
+    Storage::fake(config('avatars.disk'));
+    $path = 'avatars/uploads/account-photo.png';
+    Storage::disk(config('avatars.disk'))->put($path, 'photo');
+    $user = User::factory()->create(['avatar_source' => AvatarSource::Upload, 'avatar_upload_path' => $path]);
+
+    Livewire::actingAs($user)->test('pages::settings.delete-user-modal')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertHasNoErrors()
+        ->assertRedirect('/');
+
+    Storage::disk(config('avatars.disk'))->assertMissing($path);
+    expect($user->fresh())->toBeNull();
 });

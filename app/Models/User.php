@@ -30,6 +30,11 @@ use LogicException;
  * @property bool $email_game_night_updates
  * @property int|null $onboarding_step
  * @property string|null $onboarding_track
+ * @property int $avatar_revision
+ * @property AvatarSource $avatar_source
+ * @property string|null $avatar_identifier
+ * @property string|null $avatar_upload_path
+ * @property bool $share_email_with_friends
  * @property string $player_code
  * @property int $id
  * @property string $name
@@ -44,7 +49,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'bgg_import_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'bgg_import_token', 'avatar_identifier', 'avatar_upload_path'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @var array<string, mixed> */
@@ -52,6 +57,9 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         'email_game_night_reminders' => true,
         'email_game_night_updates' => true,
         'bgg_collection_status' => 'idle',
+        'avatar_source' => 'auto',
+        'avatar_revision' => 0,
+        'share_email_with_friends' => false,
     ];
 
     /** @use HasFactory<UserFactory> */
@@ -111,6 +119,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'avatar_source' => AvatarSource::class,
+            'share_email_with_friends' => 'boolean',
             'onboarding_step' => 'integer',
             'email_game_night_reminders' => 'boolean',
             'email_game_night_updates' => 'boolean',
@@ -160,6 +170,11 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function groupMemberships(): HasMany
     {
         return $this->hasMany(GroupMembership::class);
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return filled($this->player_code) ? route('avatars.show', ['user' => $this->player_code, 'v' => $this->avatar_revision]) : null;
     }
 
     /**

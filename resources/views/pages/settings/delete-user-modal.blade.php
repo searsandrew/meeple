@@ -3,6 +3,7 @@
 use App\Concerns\PasswordValidationRules;
 use App\Livewire\Actions\Logout;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 
 new class extends Component {
@@ -19,7 +20,11 @@ new class extends Component {
             'password' => $this->currentPasswordRules(),
         ]);
 
+        $photoPath = Auth::user()->avatar_upload_path;
         tap(Auth::user(), $logout(...))->delete();
+        if ($photoPath !== null) {
+            Storage::disk(config('avatars.disk'))->delete($photoPath);
+        }
 
         $this->redirect('/', navigate: true);
     }
