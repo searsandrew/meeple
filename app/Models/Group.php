@@ -27,6 +27,12 @@ class Group extends Model
         return $this->hasMany(GameNight::class);
     }
 
+    /** @return HasMany<GroupJoinInvitation, $this> */
+    public function joinInvitations(): HasMany
+    {
+        return $this->hasMany(GroupJoinInvitation::class);
+    }
+
     /** @return HasMany<GroupMembership, $this> */
     public function memberships(): HasMany
     {

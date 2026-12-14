@@ -23,13 +23,18 @@ class InviteGroupMember
         $this->limit($actor, 'inviteEmail');
         $user = User::query()->where('email', $email)->first();
         if ($user === null) {
-            throw ValidationException::withMessages(['inviteEmail' => __('We couldn’t find an account with that email. Ask your friend to register first, then invite them using their account email.')]);
+            app(SendGroupSignupInvitation::class)->send($group, $actor, $email);
+
+            return false;
         }
 
-        return DB::transaction(function () use ($group, $actor, $user): bool {
+        return DB::transaction(function () use ($group, $actor, $user, $email): bool {
             $group = Group::query()->lockForUpdate()->findOrFail($group->id);
             Gate::forUser($actor)->authorize('update', $group);
             $addImmediately = $this->isVerifiedFriend($actor, $user);
+            if (! $addImmediately && $group->joinInvitations()->where('email', $email)->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->exists()) {
+                throw ValidationException::withMessages(['inviteEmail' => __('An invitation has already been sent to this email. Use Resend in the group’s email invitations.')]);
+            }
             $this->create($group, $user, 'inviteEmail', $addImmediately);
 
             return $addImmediately;
@@ -65,6 +70,10 @@ class InviteGroupMember
         $membership = $group->memberships()->firstOrCreate(['user_id' => $user->id], ['accepted_at' => $addImmediately ? now() : null]);
         if (! $membership->wasRecentlyCreated) {
             throw ValidationException::withMessages([$field => __('This person is already a member or has a pending invitation.')]);
+        }
+        if ($addImmediately) {
+            $group->joinInvitations()->where('email', Str::lower($user->email))->whereNull('accepted_at')
+                ->update(['accepted_at' => now(), 'accepted_by' => $user->id]);
         }
         $user->notify($addImmediately ? new GroupMemberAdded($membership) : new GroupInvitation($membership));
     }

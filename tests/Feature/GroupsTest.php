@@ -4,6 +4,7 @@ use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\User;
 use App\Notifications\GroupInvitation;
+use App\Notifications\GroupSignupInvitation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
@@ -123,10 +124,19 @@ test('owners can invite a registered user with a normalized email', function () 
     });
 });
 
-test('invitations reject unknown accounts invalid emails and the owner', function (string $email, string $message) {
+test('email invitations support new players and reject invalid emails and the owner', function (string $email, string $message) {
     Notification::fake();
     $owner = User::factory()->create(['email' => 'owner@example.com']);
     $group = Group::factory()->for($owner, 'owner')->create();
+
+    if ($email === 'unknown@example.com') {
+        Livewire::actingAs($owner)->test('pages::groups.show', ['group' => $group])
+            ->set('inviteEmail', $email)->call('inviteMember')->assertHasNoErrors();
+        $this->assertDatabaseHas('group_join_invitations', ['group_id' => $group->id, 'email' => $email]);
+        Notification::assertSentOnDemand(GroupSignupInvitation::class);
+
+        return;
+    }
 
     Livewire::actingAs($owner)->test('pages::groups.show', ['group' => $group])
         ->set('inviteEmail', $email)->call('inviteMember')->assertHasErrors(['inviteEmail'])->assertSee($message);
@@ -134,7 +144,7 @@ test('invitations reject unknown accounts invalid emails and the owner', functio
     $this->assertDatabaseCount('group_memberships', 0);
     Notification::assertNothingSent();
 })->with([
-    'unknown' => ['unknown@example.com', 'Ask your friend to register first'],
+    'unknown' => ['unknown@example.com', 'Invitation sent.'],
     'invalid' => ['not-an-email', 'must be a valid email address'],
     'self' => ['owner@example.com', 'You already own this group.'],
     'missing' => ['', 'required'],

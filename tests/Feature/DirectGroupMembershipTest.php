@@ -4,6 +4,7 @@ use App\Actions\InviteGroupMember;
 use App\Models\Friendship;
 use App\Models\GameNight;
 use App\Models\Group;
+use App\Models\GroupJoinInvitation;
 use App\Models\GroupMembership;
 use App\Models\User;
 use App\Notifications\GroupInvitation;
@@ -67,7 +68,7 @@ test('other registered users still receive pending invitations and must accept t
     }
 
     Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])
-        ->set('inviteEmail', $user->email)->call('inviteMember')->assertHasNoErrors()->assertSee('Invitation sent. They can accept it from Groups.');
+        ->set('inviteEmail', $user->email)->call('inviteMember')->assertHasNoErrors()->assertSee('Invitation sent. They can sign up or sign in from the email to join this group.');
 
     expect($group->memberships()->sole()->accepted_at)->toBeNull();
     expect(Gate::forUser($user)->allows('view', $group))->toBeFalse();
@@ -94,7 +95,9 @@ test('email failures keep the form open retain the input and show a prominent er
     Notification::fake();
     $group = Group::factory()->create();
     $email = 'missing@example.test';
-    if ($failure === 'duplicate') {
+    if ($failure === 'duplicate-link') {
+        GroupJoinInvitation::factory()->for($group)->create(['email' => $email]);
+    } elseif ($failure === 'duplicate') {
         $email = GroupMembership::factory()->for($group)->create()->user->email;
     } elseif ($failure === 'rate-limited') {
         RateLimiter::increment('group-invitations:'.$group->owner_id, 60, 10);
@@ -105,20 +108,20 @@ test('email failures keep the form open retain the input and show a prominent er
     Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])
         ->set('inviteEmail', $email)->call('inviteMember')->assertHasErrors('inviteEmail')
         ->assertSet('emailInviteOpen', true)->assertSet('inviteEmail', $email)->assertSet('inviteFeedback', '')
-        ->assertSee('This player wasn’t added or invited')->assertSee('Account email')->assertSee('Add or invite by email');
+        ->assertSee('This player wasn’t added or invited')->assertSee('Email address')->assertSee('Send invitation');
 
     Notification::assertNothingSent();
-})->with(['unknown', 'duplicate', 'rate-limited', 'invalid']);
+})->with(['duplicate-link', 'duplicate', 'rate-limited', 'invalid']);
 
 test('correcting a failed email clears the warning only after a successful invitation', function () {
     Notification::fake();
     $group = Group::factory()->create();
     $user = User::factory()->create();
     $page = Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])
-        ->set('inviteEmail', 'missing@example.test')->call('inviteMember')->assertHasErrors('inviteEmail');
+        ->set('inviteEmail', 'not-an-email')->call('inviteMember')->assertHasErrors('inviteEmail');
 
     $page->set('inviteEmail', $user->email)->call('inviteMember')->assertHasNoErrors()->assertSet('emailInviteOpen', true)
-        ->assertSet('inviteEmail', '')->assertDontSee('This player wasn’t added or invited')->assertSee('Invitation sent. They can accept it from Groups.');
+        ->assertSet('inviteEmail', '')->assertDontSee('This player wasn’t added or invited')->assertSee('Invitation sent. They can sign up or sign in from the email to join this group.');
 
     $this->assertDatabaseHas('group_memberships', ['group_id' => $group->id, 'user_id' => $user->id, 'accepted_at' => null]);
     Notification::assertSentToTimes($user, GroupInvitation::class, 1);
@@ -173,9 +176,9 @@ test('added emails link to the group explain membership and escape group content
 test('switching invitation methods clears the old warning while preserving the entered email', function () {
     $group = Group::factory()->create();
     $page = Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])
-        ->set('inviteEmail', 'missing@example.test')->call('inviteMember')->assertHasErrors('inviteEmail');
+        ->set('inviteEmail', 'not-an-email')->call('inviteMember')->assertHasErrors('inviteEmail');
 
-    $page->call('toggleInviteMethod')->assertSet('emailInviteOpen', false)->assertHasNoErrors()
+    $page->call('chooseInviteMethod', false)->assertSet('emailInviteOpen', false)->assertHasNoErrors()
         ->assertDontSee('This player wasn’t added or invited')->assertSee('Add selected friend');
-    $page->call('toggleInviteMethod')->assertSet('emailInviteOpen', true)->assertSet('inviteEmail', 'missing@example.test')->assertSee('Account email');
+    $page->call('chooseInviteMethod', true)->assertSet('emailInviteOpen', true)->assertSet('inviteEmail', 'not-an-email')->assertSee('Email address');
 });

@@ -2,7 +2,11 @@
 
 use App\Actions\GameNightAttendance;
 use App\Actions\InviteGroupMember;
+use App\Actions\SendGroupSignupInvitation;
 use App\Models\Group;
+use App\Models\GroupJoinInvitation;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -68,9 +72,9 @@ new #[Title('Gaming group')] class extends Component {
             ->orderBy('name')->orderBy('id')->limit(50)->get();
     }
 
-    public function toggleInviteMethod(): void
+    public function chooseInviteMethod(bool $email): void
     {
-        $this->emailInviteOpen = ! $this->emailInviteOpen;
+        $this->emailInviteOpen = $email;
         $this->inviteFeedback = '';
         $this->resetValidation();
     }
@@ -84,7 +88,7 @@ new #[Title('Gaming group')] class extends Component {
         $this->validate(['friendId' => ['required', 'integer', 'min:1']]);
         $invitations->byFriend($this->group, Auth::user(), (int) $this->friendId);
         $this->reset('friendId', 'friendSearch');
-        unset($this->group, $this->availableFriends);
+        unset($this->group, $this->availableFriends, $this->emailInvitations);
         $this->inviteFeedback = __('Friend added. They can access the group now. We’ll notify them by email.');
         Flux::toast(variant: 'success', text: $this->inviteFeedback);
     }
@@ -96,9 +100,45 @@ new #[Title('Gaming group')] class extends Component {
         $this->resetValidation();
         $added = $invitations->byEmail(Group::query()->findOrFail($this->groupId), Auth::user(), $this->inviteEmail);
         $this->reset('inviteEmail');
-        unset($this->group, $this->availableFriends);
-        $this->inviteFeedback = $added ? __('Friend added. They can access the group now. We’ll notify them by email.') : __('Invitation sent. They can accept it from Groups.');
+        unset($this->group, $this->availableFriends, $this->emailInvitations);
+        $this->inviteFeedback = $added ? __('Friend added. They can access the group now. We’ll notify them by email.') : __('Invitation sent. They can sign up or sign in from the email to join this group.');
         Flux::toast(variant: 'success', text: $this->inviteFeedback);
+    }
+
+    /** @return Collection<int, GroupJoinInvitation> */
+    #[Computed]
+    public function emailInvitations(): Collection
+    {
+        $this->authorize('update', $this->group);
+
+        return $this->group->joinInvitations()->whereNull('accepted_at')->whereNull('revoked_at')->latest('id')->get();
+    }
+
+    public function resendEmailInvitation(int $invitationId, SendGroupSignupInvitation $invitations): void
+    {
+        $this->authorize('update', $this->group);
+        $invitation = $this->group->joinInvitations()->findOrFail($invitationId);
+        $this->resetValidation('emailInvitation');
+        try {
+            $invitations->resend($invitation, Auth::user());
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(['emailInvitation' => $exception->validator->errors()->first()]);
+        }
+        unset($this->emailInvitations);
+        Flux::toast(variant: 'success', text: __('Invitation resent. The previous link will no longer work.'));
+    }
+
+    public function revokeEmailInvitation(int $invitationId): void
+    {
+        DB::transaction(function () use ($invitationId): void {
+            $group = Group::query()->lockForUpdate()->findOrFail($this->groupId);
+            $this->authorize('update', $group);
+            $invitation = $group->joinInvitations()->lockForUpdate()->findOrFail($invitationId);
+            $invitation->revoked_at = now();
+            $invitation->save();
+        });
+        unset($this->emailInvitations);
+        Flux::toast(text: __('Email invitation revoked.'));
     }
 
     public function removeMember(int $membershipId, GameNightAttendance $attendance): void
@@ -131,6 +171,7 @@ new #[Title('Gaming group')] class extends Component {
 
 <section class="flex min-w-0 flex-col gap-6">
     <flux:link :href="route('groups.index')" wire:navigate class="self-start">{{ __('← All groups') }}</flux:link>
+    @if (session('group-joined'))<flux:callout variant="success"><flux:callout.heading>{{ __('You’re in! Welcome to the group.') }}</flux:callout.heading><flux:callout.text>{{ __('Your account is ready and your group membership is active. Pick a game night when you’re ready to play.') }}</flux:callout.text></flux:callout>@endif
     <div class="flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div class="min-w-0 flex-1 space-y-3">
             <p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('YOUR GAMING CIRCLE') }}</p>
@@ -176,12 +217,30 @@ new #[Title('Gaming group')] class extends Component {
             @endforeach
         </div>
     </section>
+    @can('update', $this->group)
+        <section class="space-y-4" aria-label="{{ __('Email invitations') }}">
+            <flux:error name="emailInvitation" />
+            @if ($this->emailInvitations->isNotEmpty())
+                <div><flux:heading size="lg" level="2">{{ __('Email invitations') }}</flux:heading><flux:text class="mt-1">{{ __('These players can create an account and join your group from their invitation. Links expire after 7 days.') }}</flux:text></div>
+                @foreach ($this->emailInvitations as $invitation)
+                    <flux:card wire:key="email-invitation-{{ $invitation->id }}" class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div class="min-w-0 space-y-2"><flux:heading class="break-all">{{ $invitation->email }}</flux:heading><flux:badge size="sm" :color="$invitation->expires_at->isPast() ? 'zinc' : 'orange'">{{ $invitation->expires_at->isPast() ? __('Expired') : __('Waiting to join') }}</flux:badge></div>
+                        <div class="flex flex-wrap gap-2"><flux:button wire:click="resendEmailInvitation({{ $invitation->id }})" :aria-label="__('Resend invitation to :email', ['email' => $invitation->email])">{{ __('Resend') }}</flux:button><flux:button variant="ghost" wire:click="revokeEmailInvitation({{ $invitation->id }})" wire:confirm="{{ __('Revoke this invitation? Its email link will stop working.') }}" :aria-label="__('Revoke invitation to :email', ['email' => $invitation->email])">{{ __('Revoke') }}</flux:button></div>
+                    </flux:card>
+                @endforeach
+            @endif
+        </section>
+    @endcan
     @if ($this->group->owner_id !== auth()->id())
         <div class="border-t border-zinc-200 pt-6 dark:border-zinc-800"><flux:button wire:click="leaveGroup" wire:confirm="{{ __('Leave this group? Upcoming nights you host here will be canceled. You will need another invitation to rejoin.') }}" variant="ghost" class="min-h-11 text-red-700! dark:text-red-300!">{{ __('Leave group') }}</flux:button></div>
     @endif
     @can('update', $this->group)
         <flux:modal name="invite-players" class="w-full max-w-lg! min-w-0! space-y-5">
-            <div class="pr-8"><flux:heading size="lg" level="2">{{ __('Bring a player into your group') }}</flux:heading><flux:text class="mt-2">{{ __('Add an accepted friend straight away, or invite another registered player by email.') }}</flux:text></div>
+            <div class="pr-8"><flux:heading size="lg" level="2">{{ __('Bring a player into your group') }}</flux:heading><flux:text class="mt-2">{{ __('Pick a friend, or send anyone an email invitation. New players can sign up and join this group from the link.') }}</flux:text></div>
+            <div class="grid grid-cols-2 gap-2" role="group" aria-label="{{ __('How to add a player') }}">
+                <flux:button wire:click="chooseInviteMethod(false)" :variant="$emailInviteOpen ? 'ghost' : 'primary'" :aria-pressed="$emailInviteOpen ? 'false' : 'true'">{{ __('Add a friend') }}</flux:button>
+                <flux:button wire:click="chooseInviteMethod(true)" :variant="$emailInviteOpen ? 'primary' : 'ghost'" :aria-pressed="$emailInviteOpen ? 'true' : 'false'">{{ __('Invite by email') }}</flux:button>
+            </div>
             @if ($errors->has('friendId') || $errors->has('inviteEmail'))
                 <flux:callout variant="danger" role="alert">
                     <flux:callout.heading>{{ __('This player wasn’t added or invited') }}</flux:callout.heading>
@@ -202,15 +261,13 @@ new #[Title('Gaming group')] class extends Component {
             <flux:link :href="route('friends.index')" wire:navigate>{{ __('Find and manage friends') }}</flux:link>
             @else
                 <div id="group-email-invite" class="space-y-3" wire:key="group-email-invite">
-                    <flux:text size="sm">{{ __('Accepted friends join immediately. Other registered players receive an invitation to accept or decline.') }}</flux:text>
+                    <flux:text size="sm">{{ __('No account is needed yet. We’ll email a link to create an account and join this group. Existing players can sign in and accept.') }}</flux:text>
                     <form wire:submit="inviteMember" class="space-y-4">
-                        <flux:input wire:model="inviteEmail" :label="__('Account email')" type="email" required maxlength="255" />
-                        <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Add or invite by email') }}</flux:button>
+                        <flux:input wire:model="inviteEmail" :label="__('Email address')" type="email" required maxlength="255" />
+                        <flux:button type="submit" variant="primary" class="min-h-11 w-full">{{ __('Send invitation') }}</flux:button>
                     </form>
                 </div>
             @endif
-            <flux:separator />
-            <flux:button variant="ghost" wire:click="toggleInviteMethod" :aria-expanded="$emailInviteOpen ? 'true' : 'false'" aria-controls="group-email-invite" class="min-h-11 w-full whitespace-normal!">{{ $emailInviteOpen ? __('Choose an accepted friend instead') : __('Or use an account email') }}</flux:button>
         </flux:modal>
         <flux:modal name="group-settings" class="w-full max-w-lg! min-w-0! space-y-5">
             <flux:heading size="lg" level="2">{{ __('Group settings') }}</flux:heading>
