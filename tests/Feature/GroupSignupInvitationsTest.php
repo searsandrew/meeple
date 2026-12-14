@@ -16,7 +16,7 @@ test('a host can invite an unregistered email and that player signs up directly 
     $token = '';
     Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])
         ->set('inviteEmail', ' NEW@EXAMPLE.TEST ')->call('inviteMember')->assertHasNoErrors()->assertSet('inviteEmail', '')
-        ->assertSee('Invitation sent.')->assertSee('new@example.test');
+        ->assertSee('Invitation created.')->assertSee('new@example.test');
     Notification::assertSentOnDemand(GroupSignupInvitation::class, function ($notification, $channels, $recipient) use (&$token): bool {
         $token = $notification->token;
 
@@ -267,7 +267,7 @@ test('invitation emails explain signup contain the join link and escape group co
     $message = $notification->toMail(new stdClass);
 
     expect($message->actionUrl)->toBe(route('group-invitations.show', $token));
-    expect((string) $message->render())->toContain('create one and automatically join', 'expires in 7 days', '&lt;script&gt;')->not->toContain('<script>');
+    expect((string) $message->render())->toContain('create one and automatically join', $invitation->expires_at->utc()->format('M j, Y · g:i A').' UTC', '&lt;script&gt;')->not->toContain('<script>');
 });
 
 test('pending recipient emails are only visible to the group owner', function () {

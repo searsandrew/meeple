@@ -182,7 +182,7 @@ test('invitees can accept an invitation and view the group', function () {
     $this->freezeTime();
 
     Livewire::actingAs($membership->user)->test('pages::groups.index')
-        ->call('acceptInvitation', $membership->id)->assertHasNoErrors();
+        ->call('acceptInvitation', $membership->id)->assertHasNoErrors()->assertRedirect(route('groups.show', $membership->group));
 
     $this->assertDatabaseHas('group_memberships', ['id' => $membership->id, 'accepted_at' => now()]);
     $this->get(route('groups.show', $membership->group))->assertOk()->assertSee('Leave group');

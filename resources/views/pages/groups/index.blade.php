@@ -30,14 +30,16 @@ new #[Title('Groups')] class extends Component {
 
     public function acceptInvitation(int $membershipId): void
     {
-        DB::transaction(function () use ($membershipId): void {
+        $group = DB::transaction(function () use ($membershipId): Group {
             $membership = Auth::user()->groupMemberships()->whereNull('accepted_at')
                 ->lockForUpdate()->findOrFail($membershipId);
             $membership->update(['accepted_at' => now()]);
+
+            return $membership->group;
         });
 
-        unset($this->groups, $this->invitations);
-        Flux::toast(variant: 'success', text: __('You joined the group.'));
+        session()->flash('group-joined', true);
+        $this->redirectRoute('groups.show', ['group' => $group], navigate: true);
     }
 
     public function declineInvitation(int $membershipId): void

@@ -54,8 +54,9 @@ class GroupMemberAdded extends Notification implements ShouldQueue
             ->subject(__('You were added to a gaming group'))
             ->line(__(':owner added you to :group.', ['owner' => $this->ownerName, 'group' => $this->groupName]))
             ->line(__('You are already a member—there is no invitation to accept.'))
-            ->action(__('View group'), route('groups.show', Group::query()->findOrFail($this->groupId)))
+            ->action(__('Find your group’s game nights'), route('groups.show', Group::query()->findOrFail($this->groupId)))
             ->line(__('Joining a group does not reserve a seat at game nights. Open the group’s game nights to RSVP.'))
-            ->line(__('You can leave at any time from the group’s page.'));
+            ->line(__('You can leave at any time from the group’s page.'))
+            ->line(__('Group membership notices stay on. [Manage optional emails](:url).', ['url' => route('notifications.edit')]));
     }
 }

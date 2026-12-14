@@ -60,11 +60,17 @@ class GameNightInvited extends Notification implements ShouldQueue
                 'date' => $event->starts_at->setTimezone($event->timezone)->format('M j, Y · g:i A').' '.$event->timezone,
                 'host' => $event->host->name,
             ]));
+            $message->line(__('Where: :location', ['location' => $event->location]));
+        }
+        if ($invitations->count() > 12) {
+            $message->line(__('Open Meeple to see all :count invited dates.', ['count' => $invitations->count()]));
         }
 
         return $message->action(__('Choose your dates and RSVP'), $invitations->count() === 1
             ? route('game-nights.show', $invitations->first()->game_night_id) : route('game-nights.index'))
             ->attachData((new BuildGameNightCalendar)->build($invitations->map(fn (GameNightInvitation $invitation): GameNight => $invitation->gameNight)), 'game-nights.ics', ['mime' => 'text/calendar; charset=UTF-8'])
-            ->line(__('Sign in to reserve a seat. Each date has its own RSVP, and full nights have a waitlist.'));
+            ->line(__('Sign in to reserve a seat. Each date has its own RSVP, and full nights have a waitlist.'))
+            ->line(__('This invitation and its calendar attachment do not reserve a seat. Check the event page for current availability.'))
+            ->line(__('Invitation emails stay on so you can respond. [Manage optional emails](:url).', ['url' => route('notifications.edit')]));
     }
 }

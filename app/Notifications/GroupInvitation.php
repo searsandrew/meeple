@@ -49,7 +49,8 @@ class GroupInvitation extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject(__('You have a gaming group invitation'))
             ->line(__(':owner invited you to join :group.', ['owner' => $this->ownerName, 'group' => $this->groupName]))
-            ->action(__('Review invitation'), route('groups.index'))
-            ->line(__('Sign in to accept or decline. Joining a group does not reserve seats at game nights.'));
+            ->action(__('Accept or decline group invitation'), route('groups.index'))
+            ->line(__('Sign in to accept or decline. After accepting, choose a game night and RSVP separately. Joining a group does not reserve seats at game nights.'))
+            ->line(__('Group invitations stay on so you can respond. [Manage optional emails](:url).', ['url' => route('notifications.edit')]));
     }
 }

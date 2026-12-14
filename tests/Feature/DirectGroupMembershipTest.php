@@ -68,7 +68,7 @@ test('other registered users still receive pending invitations and must accept t
     }
 
     Livewire::actingAs($group->owner)->test('pages::groups.show', ['group' => $group])
-        ->set('inviteEmail', $user->email)->call('inviteMember')->assertHasNoErrors()->assertSee('Invitation sent. They can sign up or sign in from the email to join this group.');
+        ->set('inviteEmail', $user->email)->call('inviteMember')->assertHasNoErrors()->assertSee('Invitation created. Their email is queued with a link to sign up or sign in and join this group.');
 
     expect($group->memberships()->sole()->accepted_at)->toBeNull();
     expect(Gate::forUser($user)->allows('view', $group))->toBeFalse();
@@ -121,7 +121,7 @@ test('correcting a failed email clears the warning only after a successful invit
         ->set('inviteEmail', 'not-an-email')->call('inviteMember')->assertHasErrors('inviteEmail');
 
     $page->set('inviteEmail', $user->email)->call('inviteMember')->assertHasNoErrors()->assertSet('emailInviteOpen', true)
-        ->assertSet('inviteEmail', '')->assertDontSee('This player wasn’t added or invited')->assertSee('Invitation sent. They can sign up or sign in from the email to join this group.');
+        ->assertSet('inviteEmail', '')->assertDontSee('This player wasn’t added or invited')->assertSee('Invitation created. Their email is queued with a link to sign up or sign in and join this group.');
 
     $this->assertDatabaseHas('group_memberships', ['group_id' => $group->id, 'user_id' => $user->id, 'accepted_at' => null]);
     Notification::assertSentToTimes($user, GroupInvitation::class, 1);

@@ -67,8 +67,11 @@ class GameNightChanged extends Notification implements ShouldQueue
             }
         }
 
-        return $message->action(__('Review game nights'), $events->count() === 1 ? route('game-nights.show', $events->first()) : route('game-nights.index'))
+        $message->line($this->canceled ? __('These dates are canceled. You do not need to RSVP or decline. There is no need to release a seat for a canceled date.') : __('Review the new details, your RSVP, and any seat-offer deadline on the event page. If you can no longer attend, release your seat so someone else can join.'));
+
+        return $message->action($this->canceled ? __('View canceled dates') : __('Review updated details'), $events->count() === 1 ? route('game-nights.show', $events->first()) : route('game-nights.index'))
             ->attachData((new BuildGameNightCalendar)->build($events), 'game-nights.ics', ['mime' => 'text/calendar; charset=UTF-8'])
-            ->line(__('The attached calendar file contains the current details. Re-import it to update a saved date; downloads do not sync automatically.'));
+            ->line(__('The attached calendar file contains the current details. Re-import it to update a saved date; downloads do not sync automatically.'))
+            ->line(__('Choose whether to receive changes and cancellations in [notification settings](:url).', ['url' => route('notifications.edit')]));
     }
 }

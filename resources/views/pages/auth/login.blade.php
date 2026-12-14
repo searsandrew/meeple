@@ -2,6 +2,12 @@
     <div class="flex flex-col gap-6">
         <x-auth-header :title="__('Log in to your account')" :description="__('Enter your email and password below to log in')" />
 
+        @if (($groupInvitation ?? null)?->available())
+            <flux:callout color="teal"><flux:callout.heading>{{ __('Join :group', ['group' => $groupInvitation->group->name]) }}</flux:callout.heading><flux:callout.text>{{ __('Sign in with the email this invitation was sent to. You’ll join the group, then choose a game night and RSVP.') }}</flux:callout.text></flux:callout>
+        @elseif (session()->has('url.intended'))
+            <flux:text role="status">{{ __('Sign in to continue where you left off. Opening an invitation does not reserve a seat; confirm your RSVP on the game-night page.') }}</flux:text>
+        @endif
+
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
 

@@ -56,6 +56,7 @@ class GameNightReminderDue extends Notification implements ShouldQueue
             ->line(__('Hosted by :host', ['host' => $event->host->name]))
             ->action(__('View game night'), route('game-nights.show', $event))
             ->attachData((new BuildGameNightCalendar)->build([$event]), 'game-night.ics', ['mime' => 'text/calendar; charset=UTF-8'])
-            ->line(__('You can turn off reminder emails in your notification settings.'));
+            ->line($event->host_id === $notifiable->id ? __('Your host seat is reserved.') : __('Your seat is reserved. If you can no longer attend, release it on the event page so someone else can join.'))
+            ->line(__('You can turn off reminders in [notification settings](:url).', ['url' => route('notifications.edit')]));
     }
 }

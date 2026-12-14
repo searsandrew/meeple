@@ -1,10 +1,12 @@
 <?php
 
 use App\Actions\GameNightAttendance;
+use App\Actions\BrowseGameNights;
 use App\Actions\InviteGroupMember;
 use App\Actions\SendGroupSignupInvitation;
 use App\Models\Group;
 use App\Models\GroupJoinInvitation;
+use App\Models\GameNight;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 use Flux\Flux;
@@ -14,8 +16,11 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 new #[Title('Gaming group')] class extends Component {
+    use WithPagination;
+
     #[Locked]
     public int $groupId;
 
@@ -60,6 +65,17 @@ new #[Title('Gaming group')] class extends Component {
         Flux::toast(variant: 'success', text: __('Group updated.'));
     }
 
+    /** @return \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, GameNight> */
+    #[Computed]
+    public function upcomingNights(): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        $this->authorize('view', $this->group);
+
+        return app(BrowseGameNights::class)->query(Auth::user(), (string) $this->groupId)
+            ->whereNull('canceled_at')->where('starts_at', '>', now())
+            ->orderBy('starts_at')->orderBy('id')->paginate(6, pageName: 'nightsPage');
+    }
+
     #[Computed]
     public function availableFriends(): \Illuminate\Database\Eloquent\Collection
     {
@@ -89,7 +105,7 @@ new #[Title('Gaming group')] class extends Component {
         $invitations->byFriend($this->group, Auth::user(), (int) $this->friendId);
         $this->reset('friendId', 'friendSearch');
         unset($this->group, $this->availableFriends, $this->emailInvitations);
-        $this->inviteFeedback = __('Friend added. They can access the group now. We’ll notify them by email.');
+        $this->inviteFeedback = __('Friend added. They can access the group now. Their notification email is queued.');
         Flux::toast(variant: 'success', text: $this->inviteFeedback);
     }
 
@@ -101,7 +117,7 @@ new #[Title('Gaming group')] class extends Component {
         $added = $invitations->byEmail(Group::query()->findOrFail($this->groupId), Auth::user(), $this->inviteEmail);
         $this->reset('inviteEmail');
         unset($this->group, $this->availableFriends, $this->emailInvitations);
-        $this->inviteFeedback = $added ? __('Friend added. They can access the group now. We’ll notify them by email.') : __('Invitation sent. They can sign up or sign in from the email to join this group.');
+        $this->inviteFeedback = $added ? __('Friend added. They can access the group now. Their notification email is queued.') : __('Invitation created. Their email is queued with a link to sign up or sign in and join this group.');
         Flux::toast(variant: 'success', text: $this->inviteFeedback);
     }
 
@@ -125,7 +141,8 @@ new #[Title('Gaming group')] class extends Component {
             throw ValidationException::withMessages(['emailInvitation' => $exception->validator->errors()->first()]);
         }
         unset($this->emailInvitations);
-        Flux::toast(variant: 'success', text: __('Invitation resent. The previous link will no longer work.'));
+        $this->inviteFeedback = __('New invitation email queued. The previous link will no longer work.');
+        Flux::toast(variant: 'success', text: $this->inviteFeedback);
     }
 
     public function revokeEmailInvitation(int $invitationId): void
@@ -171,7 +188,8 @@ new #[Title('Gaming group')] class extends Component {
 
 <section class="flex min-w-0 flex-col gap-6">
     <flux:link :href="route('groups.index')" wire:navigate class="self-start">{{ __('← All groups') }}</flux:link>
-    @if (session('group-joined'))<flux:callout variant="success"><flux:callout.heading>{{ __('You’re in! Welcome to the group.') }}</flux:callout.heading><flux:callout.text>{{ __('Your account is ready and your group membership is active. Pick a game night when you’re ready to play.') }}</flux:callout.text></flux:callout>@endif
+    @if (session('group-joined'))<flux:callout variant="success" role="status"><flux:callout.heading>{{ __('You’re in! Welcome to the group.') }}</flux:callout.heading><flux:callout.text>{{ __('Your membership is active. Choose a night below, then reserve a seat or join its waitlist. Joining the group has not reserved a seat.') }} <flux:link href="#group-game-nights">{{ __('Find a game night') }}</flux:link></flux:callout.text></flux:callout>@endif
+    @if ($inviteFeedback !== '')<flux:callout variant="success" role="status"><flux:callout.text>{{ $inviteFeedback }}</flux:callout.text></flux:callout>@endif
     <div class="flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div class="min-w-0 flex-1 space-y-3">
             <p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('YOUR GAMING CIRCLE') }}</p>
@@ -186,6 +204,25 @@ new #[Title('Gaming group')] class extends Component {
             </div>
         @endcan
     </div>
+    <section id="group-game-nights" class="scroll-mt-24 space-y-4" aria-labelledby="group-nights-heading">
+        <div><flux:heading size="lg" level="2" id="group-nights-heading">{{ __('Upcoming game nights') }}</flux:heading><flux:text class="mt-1">{{ __('Open a night to RSVP. Each date has its own response; group-open nights need no separate invitation.') }}</flux:text></div>
+        <div class="grid gap-3 md:grid-cols-2">
+            @forelse ($this->upcomingNights as $night)
+                @php($summary = app(BrowseGameNights::class)->summary($night, auth()->user()))
+                <flux:card wire:key="group-night-{{ $night->id }}" class="flex min-w-0 flex-col gap-3 rounded-2xl!">
+                    <flux:heading level="3" class="break-words">{{ $night->title }}</flux:heading>
+                    <flux:text>{{ $night->starts_at->setTimezone($night->timezone)->format('D, M j, Y · g:i A') }} <span class="text-xs">{{ $night->timezone }}</span></flux:text>
+                    <flux:text class="break-words">{{ $night->location }}</flux:text>
+                    <div class="flex flex-wrap gap-2"><flux:badge size="sm" :color="$summary['availableSeats'] > 0 ? 'teal' : 'amber'">{{ $summary['availability'] }}</flux:badge><flux:badge size="sm">{{ $summary['rsvp'] }}</flux:badge></div>
+                    <flux:button :href="route('game-nights.show', $night)" wire:navigate class="mt-auto min-h-11 w-full" :aria-label="__('View :title and RSVP', ['title' => $night->title])">{{ __('View night & RSVP') }}</flux:button>
+                </flux:card>
+            @empty
+                <flux:card class="md:col-span-2"><flux:heading level="3">{{ __('No upcoming nights yet') }}</flux:heading><flux:text class="mt-2">{{ __('Your group is ready. Ask the host about the next date, or plan a game night below.') }}</flux:text></flux:card>
+            @endforelse
+        </div>
+        <flux:pagination :paginator="$this->upcomingNights" />
+        <flux:text size="sm">{{ __('Seat counts include the host and held offers. Open a night for current availability. Invite-only nights still need an invitation from the host.') }}</flux:text>
+    </section>
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="flex flex-col items-start justify-between gap-4 rounded-2xl bg-teal-900 p-6 text-white sm:flex-row sm:items-center lg:col-span-2 dark:bg-teal-950">
             <div><flux:heading size="lg" level="2" class="text-white!">{{ __('Make time for game night') }}</flux:heading><p class="mt-2 text-sm text-teal-100">{{ __('Plan an evening or set up a repeating schedule for your group.') }}</p></div>

@@ -21,6 +21,8 @@ new class extends Component {
     public string $panel = 'all';
     public string $inviteRecipient = 'group';
     public string $inviteScope = 'single';
+    #[Locked]
+    public string $inviteFeedback = '';
 
     public function mount(GameNight $gameNight, GameNightAttendance $attendance, string $panel = 'all'): void
     {
@@ -98,10 +100,13 @@ new class extends Component {
 
     public function invite(InviteToGameNight $invitations): void
     {
+        $this->inviteFeedback = '';
+        $this->resetValidation(['inviteRecipient', 'inviteScope']);
         $count = $invitations->send($this->gameNight, Auth::user(), $this->inviteRecipient, $this->inviteScope);
         $this->clearAttendance();
         $this->dispatch('game-night-attendance-updated');
-        Flux::toast(variant: 'success', text: $count === 0 ? __('Everyone selected is already invited.') : trans_choice(':count invitation sent.|:count invitations sent.', $count));
+        $this->inviteFeedback = $count === 0 ? __('No new invitations were created. Everyone selected already has an invitation or RSVP, so no duplicate emails were queued.') : trans_choice(':count date invitation created. Email notifications are queued.|:count date invitations created. Email notifications are queued.', $count);
+        Flux::toast(variant: 'success', text: $this->inviteFeedback);
     }
 
     public function respond(string $response, GameNightAttendance $attendance): void
@@ -200,10 +205,12 @@ new class extends Component {
                     <flux:heading size="lg" level="3">{{ __('Invite your group') }}</flux:heading>
                     <flux:text>{{ $this->gameNight->open_to_group ? __('Accepted group members can already RSVP. Send invitations if you also want to notify them by email.') : __('Invite accepted members. A series invitation lets each person pick their own dates.') }}</flux:text>
                     <form wire:submit="invite" class="space-y-4">
+                        @if ($inviteFeedback !== '')<flux:callout variant="success" role="status"><flux:callout.text>{{ $inviteFeedback }}</flux:callout.text></flux:callout>@endif
                         <flux:select wire:model="inviteRecipient" :label="__('Invite')"><flux:select.option value="group">{{ __('Everyone in the group') }}</flux:select.option>@foreach ($this->recipients as $recipient)<flux:select.option :value="(string) $recipient->id" wire:key="invite-person-{{ $recipient->id }}">{{ $recipient->name }}</flux:select.option>@endforeach</flux:select>
                         @if ($this->gameNight->series_id)<flux:select wire:model="inviteScope" :label="__('Dates to invite')"><flux:select.option value="single">{{ __('Only this date') }}</flux:select.option><flux:select.option value="series">{{ __('All upcoming dates in this series') }}</flux:select.option></flux:select>@endif
                         <flux:error name="inviteScope" />
                         <flux:button type="submit" variant="primary" :disabled="$this->recipients->isEmpty()">{{ __('Send invitations') }}</flux:button>
+                        <flux:text wire:loading wire:target="invite" role="status">{{ __('Creating invitations and queuing emails…') }}</flux:text>
                         <flux:text size="sm">{{ $this->recipients->isEmpty() ? __('Add members from your group page before sending invitations.') : __('People already invited will not receive duplicate invitations.') }}</flux:text>
                     </form>
                 </div>
