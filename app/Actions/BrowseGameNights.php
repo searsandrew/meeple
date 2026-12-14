@@ -14,7 +14,7 @@ class BrowseGameNights
     {
         return GameNight::query()->visibleTo($user)
             ->when($groupFilter !== '', fn (Builder $query) => $query->where('group_id', $groupFilter))
-            ->with(['host:id,name', 'group:id,name', 'invitations' => fn ($query) => $query->where('user_id', $user->id)])
+            ->with(['host:id,name', 'group:id,name,public_code', 'invitations' => fn ($query) => $query->where('user_id', $user->id)])
             ->withCount(['invitations as reserved_guests_count' => fn ($query) => $query->whereIn('status', [RsvpStatus::Going, RsvpStatus::Offered])]);
     }
 

@@ -35,7 +35,7 @@ class GameNightDashboard
         $groupInvitations = $groupInvites->with('group.owner:id,name')->latest('id')->limit(3)->get();
         $groups = Group::query()->where(fn (Builder $query) => $query->where('owner_id', $user->id)
             ->orWhereHas('memberships', fn (Builder $query) => $query->whereBelongsTo($user)->whereNotNull('accepted_at')))
-            ->orderBy('name')->orderBy('id')->get(['id', 'name']);
+            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'public_code']);
         $summaries = [];
         foreach ($upcoming->concat($invitations)->when($next !== null, fn ($events) => $events->push($next))->unique('id') as $event) {
             $summaries[$event->id] = $this->browse->summary($event, $user);

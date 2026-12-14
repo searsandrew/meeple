@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\Group;
 use App\Models\GroupMembership;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
@@ -53,7 +54,7 @@ class GroupMemberAdded extends Notification implements ShouldQueue
             ->subject(__('You were added to a gaming group'))
             ->line(__(':owner added you to :group.', ['owner' => $this->ownerName, 'group' => $this->groupName]))
             ->line(__('You are already a member—there is no invitation to accept.'))
-            ->action(__('View group'), route('groups.show', $this->groupId))
+            ->action(__('View group'), route('groups.show', Group::query()->findOrFail($this->groupId)))
             ->line(__('Joining a group does not reserve a seat at game nights. Open the group’s game nights to RSVP.'))
             ->line(__('You can leave at any time from the group’s page.'));
     }
