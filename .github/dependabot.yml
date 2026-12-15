@@ -25,6 +25,10 @@ updates:
     open-pull-requests-limit: 3
   - package-ecosystem: "npm"
     directory: "/"
+    # Vite Plus and its aliased core use different version schemes; upgrade them together manually.
+    ignore:
+      - dependency-name: "vite-plus"
+      - dependency-name: "vite"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3

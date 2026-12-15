@@ -1,6 +1,6 @@
 # Releases and production deployment
 
-This is the proposed release process. Cloud settings and a release deployment workflow still need to be configured; this document does not enable them.
+The release workflow is implemented in `.github/workflows/release.yml`. Complete the Cloud and GitHub environment setup below before publishing the first release.
 
 ## Branches
 
@@ -33,24 +33,26 @@ Confirm the production application and environment first. In that environment's 
 4. Add the URL to GitHub as `LARAVEL_CLOUD_DEPLOY_HOOK` in a protected `production` environment. Restrict deployment to approved release tags and use a required reviewer if desired.
 5. Confirm Cloud has its own Flux Composer credentials, production mail configuration, queue processing, scheduler, and persistent storage. GitHub Actions secrets do not configure Cloud builds.
 
-Then implement a separate GitHub Actions deployment workflow with these requirements:
+The included GitHub Actions release workflow:
 
-- Trigger on `release: published`, not pushes or draft releases.
-- Skip prereleases and validate the release's version tag.
-- Resolve the tag to its exact commit, including annotated tags, and verify that commit belongs to `main`. Do not rely on the release's `target_commitish` field as the exact released revision.
-- Run the existing CI checks against that exact revision, or verify successful required checks for that exact SHA.
-- Use the protected `production` environment and serialize production deployments.
-- POST to the Cloud deploy hook with `commit_hash` set to that exact SHA. Cloud requires the commit to belong to its configured branch. Calling the hook without the SHA could deploy newer, unreleased code.
-- Fail visibly on HTTP errors, avoid printing the hook URL, and do not blindly retry a request that could create a duplicate deployment.
-- Distinguish "deployment requested" from "deployment succeeded". Monitor Cloud until completion and verify production before calling the release deployed.
+- Triggers on `release: published`, not pushes or draft releases.
+- Skips prereleases and requires a stable version tag such as `v1.0.0`.
+- Resolves the tag to its exact commit, including annotated tags, and verifies that commit belongs to `main`.
+- Calls the reusable tests workflow against that exact SHA, including formatting, static analysis, tests, and the setup asset build.
+- Uses the `production` environment and serializes release runs without canceling a running deployment request. Configure protection rules in GitHub. GitHub concurrency can replace a pending run when multiple releases are published rapidly; publish one release at a time.
+- POSTs to the Cloud deploy hook with `commit_hash` set to that exact SHA, preserving other hook query parameters. Cloud requires the commit to belong to its configured branch.
+- Fails on HTTP errors, rejects redirects, avoids printing the hook URL, and does not automatically retry deployment requests.
+- Reports "deployment requested" in its summary. The hook does not monitor deployment completion: check Cloud until completion and verify production before calling the release deployed.
 
-The hook secret and production environment must be configured before this workflow is enabled. No deployment workflow is included yet, so publishing a GitHub release alone will not trigger Cloud through this repository.
+Create the `production` environment under GitHub repository Settings > Environments. Add its environment secret `LARAVEL_CLOUD_DEPLOY_HOOK`, using the full deploy hook URL from the intended Cloud production environment. Keep `FLUX_USERNAME` and `FLUX_LICENSE_KEY` as repository Actions secrets so the preceding checks job can use them. Configure allowed deployment tags as `v*`; optionally add a required reviewer.
+
+Merge this workflow into `main` before creating the release tag, so the released commit includes it. Drafts, prereleases, ordinary pushes, and PR merges do not deploy. To retry a failed release workflow, use Actions > Release to Laravel Cloud > the run > Re-run failed jobs. First check Cloud to avoid duplicating a request that was accepted before a connection timeout.
 
 References: [Cloud deployments](https://laravel.com/cloud/docs/deployments), [GitHub release management](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
 
 ## First release: v1.0.0
 
-1. Complete the repository and Cloud setup above, including the release deployment workflow.
+1. Complete the repository and Cloud setup above, including merging the release deployment workflow.
 2. Merge reviewed changes into `main` and confirm checks pass for the intended commit. Confirm the production deployment configuration has no unintended staged changes.
 3. Open GitHub > Releases > Draft a new release. Create the tag `v1.0.0` against the intended commit on `main`.
 4. Title it **Meeple 1.0 — Initial public release**. Summarize features, limitations, and support expectations; do not include private information.

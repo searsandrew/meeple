@@ -1,0 +1,102 @@
+name: Release to Laravel Cloud
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: ${{ !github.event.release.prerelease && !github.event.release.draft }}
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - name: Checkout release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Validate stable release on main
+        id: release
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Stable releases must use a tag such as v1.0.0."
+            exit 1
+          fi
+          release_sha=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
+          if ! git merge-base --is-ancestor "$release_sha" refs/remotes/origin/main; then
+            echo "::error::The released commit must belong to main."
+            exit 1
+          fi
+          echo "sha=$release_sha" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ needs.validate.outputs.sha }}
+    secrets:
+      FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
+      FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
+
+  deploy:
+    needs: [validate, checks]
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - name: Request deployment of released commit
+        env:
+          DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
+          RELEASE_SHA: ${{ needs.validate.outputs.sha }}
+        shell: python
+        run: |
+          import os
+          import re
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          hook = os.environ.get("DEPLOY_HOOK", "")
+          sha = os.environ["RELEASE_SHA"]
+          if not hook:
+              raise SystemExit("Missing production environment secret LARAVEL_CLOUD_DEPLOY_HOOK.")
+          parts = urllib.parse.urlsplit(hook)
+          if parts.scheme != "https" or not parts.netloc or parts.fragment:
+              raise SystemExit("The deploy hook must be a valid HTTPS URL without a fragment.")
+          if not re.fullmatch(r"[0-9a-f]{40}", sha):
+              raise SystemExit("Invalid release commit SHA.")
+          query = dict(urllib.parse.parse_qsl(parts.query, keep_blank_values=True))
+          query["commit_hash"] = sha
+          url = urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
+          request = urllib.request.Request(url, data=b"", method="POST")
+
+          class NoRedirects(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          try:
+              with urllib.request.build_opener(NoRedirects).open(request, timeout=60) as response:
+                  if not 200 <= response.status < 300:
+                      raise SystemExit("Cloud did not accept the deployment request.")
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f"Cloud rejected the deployment request (HTTP {error.code}).") from None
+          except (urllib.error.URLError, TimeoutError, OSError):
+              raise SystemExit("Could not confirm Cloud accepted the request. Check Cloud before retrying.") from None
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Deployment requested for commit `{sha}`.\n\n")
+              summary.write("Check Laravel Cloud for build and deployment completion, then verify the application.\n")
