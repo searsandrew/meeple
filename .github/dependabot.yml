@@ -1,4 +1,10 @@
 version: 2
+registries:
+  flux-pro:
+    type: composer-repository
+    url: https://composer.fluxui.dev
+    username: ${{ secrets.FLUX_USERNAME }}
+    password: ${{ secrets.FLUX_LICENSE_KEY }}
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -10,3 +16,15 @@ updates:
       github-actions:
         patterns:
           - "*"
+  - package-ecosystem: "composer"
+    directory: "/"
+    registries:
+      - flux-pro
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
