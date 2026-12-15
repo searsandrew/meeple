@@ -56,6 +56,9 @@ class GroupJoinInvitationController extends Controller
             return redirect()->route('group-invitations.show', $token)->withErrors($exception->errors());
         }
         $request->session()->forget('group_join_invitation');
+        if ($request->user()->onboarding_step !== null) {
+            $request->session()->put('onboarding_group', $group->public_code);
+        }
 
         return redirect()->route('groups.show', $group)->with('group-joined', true);
     }

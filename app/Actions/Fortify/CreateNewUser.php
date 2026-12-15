@@ -39,10 +39,11 @@ class CreateNewUser implements CreatesNewUsers
                 $group = app(AcceptGroupSignupInvitation::class)->accept($token, $user);
                 $user->refresh();
                 $user->onboarding_track = 'player';
-                $user->onboarding_step = 2;
+                $user->onboarding_step = 1;
                 $user->save();
                 session()->forget('group_join_invitation');
                 session()->put('url.intended', route('groups.show', $group));
+                session()->put('onboarding_group', $group->public_code);
                 session()->flash('group-joined', true);
             }
 

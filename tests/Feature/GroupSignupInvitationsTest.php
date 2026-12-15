@@ -36,6 +36,9 @@ test('a host can invite an unregistered email and that player signs up directly 
     $user = User::query()->where('email', 'new@example.test')->sole();
     $this->assertAuthenticatedAs($user);
     expect($user->hasVerifiedEmail())->toBeTrue();
+    expect($user->onboarding_step)->toBe(1);
+    expect($user->onboarding_track)->toBe('player');
+    expect(session('onboarding_group'))->toBe($group->public_code);
     expect($group->memberships()->sole()->user_id)->toBe($user->id);
     expect($group->memberships()->sole()->accepted_at)->not->toBeNull();
     expect(GroupJoinInvitation::query()->sole()->accepted_by)->toBe($user->id);
