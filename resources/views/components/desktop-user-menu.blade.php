@@ -27,6 +27,10 @@
             <flux:menu.item as="button" x-data x-on:click="$dispatch('start-walkthrough')" icon="question-mark-circle">
                 {{ __('Getting started') }}
             </flux:menu.item>
+            <flux:menu.item icon="bug-ant" :href="route('support.index')" wire:navigate>{{ __('Report a problem') }}</flux:menu.item>
+            @can('administer-support')
+                <flux:menu.item icon="lifebuoy" :href="route('admin.index')" wire:navigate>{{ __('Support admin') }}</flux:menu.item>
+            @endcan
             <form method="POST" action="{{ route('logout') }}" class="w-full">
                 @csrf
                 <flux:menu.item

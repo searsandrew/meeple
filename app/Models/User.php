@@ -36,6 +36,7 @@ use LogicException;
  * @property string|null $avatar_upload_path
  * @property bool $share_email_with_friends
  * @property string $player_code
+ * @property bool $is_admin
  * @property int $id
  * @property string $name
  * @property string $email
@@ -57,6 +58,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         'email_game_night_reminders' => true,
         'email_game_night_updates' => true,
         'bgg_collection_status' => 'idle',
+        'is_admin' => false,
         'avatar_source' => 'auto',
         'avatar_revision' => 0,
         'share_email_with_friends' => false,
@@ -119,6 +121,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'is_admin' => 'boolean',
             'avatar_source' => AvatarSource::class,
             'share_email_with_friends' => 'boolean',
             'onboarding_step' => 'integer',

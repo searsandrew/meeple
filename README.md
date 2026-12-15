@@ -14,7 +14,7 @@ Meeple helps board game groups organize game nights, manage invitations and RSVP
 
 Meeple is a free, independently maintained project. Bug reports and suggestions are welcome; responses and fixes are provided as time permits. There is no guaranteed response time or ongoing support commitment.
 
-Search [existing issues](https://github.com/searsandrew/meeple/issues) before submitting a bug report or feature request. Issues are public: omit email addresses, passwords, invitation links, access tokens, and other personal information. An in-app private support form is planned but is not available yet.
+Search [existing issues](https://github.com/searsandrew/meeple/issues) before submitting a bug report or feature request. Issues are public: omit email addresses, passwords, invitation links, access tokens, and other personal information. Signed-in users can send private requests through **Account menu → Report a problem**, including an optional reply email and opt-in import diagnostics. Their request history is visible only to them and support admins.
 
 Report vulnerabilities privately using the process in [SECURITY.md](SECURITY.md).
 
@@ -58,6 +58,26 @@ npm run build
 ```
 
 CI checks formatting, static analysis, and tests. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution and CI credential requirements.
+
+## Support administration
+
+Run migrations when deploying this version. To grant an existing verified account admin access, run this command in the target environment:
+
+```sh
+php artisan support:admin you@example.com
+```
+
+Use `--revoke` to remove access. Grants and revocations are audited; access cannot be granted through registration or profile updates. After granting access, the account menu includes **Support admin**.
+
+The admin page provides a private inbox with New / Resolved / Dismissed states, user lookup, and collection import recovery. A reset invalidates unfinished import jobs and preserves saved games. A retry queues a fresh import using the existing BGG integration; a running queue worker and configured BGG credentials are required. Reasons are required for recovery and status changes, and are stored in the admin-only audit history. Requests are stored in the app; this version does not send support email notifications or provide in-app replies.
+
+For a local walkthrough with sample requests, import states, and audit entries:
+
+```sh
+php artisan db:seed --class=SupportDemoSeeder
+```
+
+The demo uses four non-admin accounts at `@support-demo.test`, adds five requests and saved sample games, and never queues work or sends email during seeding. It refuses production environments and can be rerun without duplicating records or undoing changes you made while exploring. Start with Maya Chen's stuck-import request: open her recovery tools, reset the import with an internal reason, then mark her request resolved and check Activity. Demo BGG usernames are fictional; retries still use the real configured BGG integration.
 
 ## Releases and hosting
 

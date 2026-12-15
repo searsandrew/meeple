@@ -14,6 +14,9 @@ Route::get('group-invitations/{token}/continue', [GroupJoinInvitationController:
 Route::get('players/{user:player_code}/avatar', [UserAvatarController::class, 'show'])->middleware('auth')->name('avatars.show');
 Route::get('profile/avatar-preview/{key}', [UserAvatarController::class, 'preview'])->middleware('auth')->whereUuid('key')->name('avatars.preview');
 
+Route::livewire('support', 'pages::support')->middleware('auth')->name('support.index');
+Route::livewire('admin', 'pages::admin')->middleware(['auth', 'verified', 'can:administer-support'])->name('admin.index');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('friends', 'pages::friends')->name('friends.index');
     Route::livewire('scorecard-designs', 'pages::scorecard-designs.index')->name('scorecard-designs.index');
