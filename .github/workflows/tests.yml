@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      - develop
+      - codex/**
   pull_request:
 
 permissions:
@@ -11,6 +13,7 @@ permissions:
 
 jobs:
   ci:
+    if: github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
 
     steps:
@@ -30,6 +33,17 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+
+      - name: Configure Flux Pro authentication
+        env:
+          FLUX_USERNAME: ${{ secrets.FLUX_USERNAME }}
+          FLUX_LICENSE_KEY: ${{ secrets.FLUX_LICENSE_KEY }}
+        run: |
+          if [ -z "$FLUX_USERNAME" ] || [ -z "$FLUX_LICENSE_KEY" ]; then
+            echo "::error::Add FLUX_USERNAME and FLUX_LICENSE_KEY as repository Actions secrets."
+            exit 1
+          fi
+          composer config http-basic.composer.fluxui.dev "$FLUX_USERNAME" "$FLUX_LICENSE_KEY"
 
       - name: Setup Application
         run: composer setup

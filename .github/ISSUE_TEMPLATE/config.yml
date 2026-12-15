@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerabilities
+    url: https://github.com/searsandrew/meeple/blob/main/SECURITY.md
+    about: Read the security policy and report vulnerabilities privately.

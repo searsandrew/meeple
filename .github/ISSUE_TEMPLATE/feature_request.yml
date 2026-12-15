@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement to Meeple.
+title: "[Idea]: "
+body:
+  - type: markdown
+    attributes:
+      value: Suggestions are welcome and considered as time permits. This issue is public; omit personal information.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would this help you do?
+      description: Describe the problem or task you are trying to solve.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested improvement
+      description: Describe your idea and any alternatives you have considered.
+    validations:
+      required: true
