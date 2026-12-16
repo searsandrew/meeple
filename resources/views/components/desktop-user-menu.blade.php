@@ -29,7 +29,7 @@
             </flux:menu.item>
             <flux:menu.item icon="bug-ant" :href="route('support.index')" wire:navigate>{{ __('Report a problem') }}</flux:menu.item>
             @can('administer-support')
-                <flux:menu.item icon="lifebuoy" :href="route('admin.index')" wire:navigate>{{ __('Support admin') }}</flux:menu.item>
+                <flux:menu.item icon="lifebuoy" :href="route('admin.index')" wire:navigate>{{ __('Admin') }}</flux:menu.item>
             @endcan
             <form method="POST" action="{{ route('logout') }}" class="w-full">
                 @csrf

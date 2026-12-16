@@ -57,7 +57,7 @@ test('nonadmins cannot bypass the action authorization', function (): void {
 test('admin inbox filters requests and records status changes and reopening', function (): void {
     $admin = User::factory()->admin()->create();
     $request = SupportRequest::factory()->create(['subject' => 'Private import problem']);
-    $component = Livewire::actingAs($admin)->test('pages::admin')->assertSee('Private import problem')
+    $component = Livewire::actingAs($admin)->test('pages::admin')->call('showInbox', 'new')->assertSee('Private import problem')
         ->set('statusReason', 'Reviewed and corrected import')->call('changeStatus', $request->id, 'resolved')->assertHasNoErrors()->assertDontSee('Private import problem');
     expect($request->fresh()->status->value)->toBe('resolved');
     $this->assertDatabaseHas('admin_audit_logs', ['actor_id' => $admin->id, 'user_id' => $request->user_id, 'support_request_id' => $request->id, 'action' => 'support_status_changed', 'reason' => 'Reviewed and corrected import']);
@@ -195,7 +195,7 @@ test('retry without a saved BGG username leaves the collection unchanged', funct
 test('admin inbox escapes request content and keeps audit reasons out of user history', function (): void {
     $admin = User::factory()->admin()->create();
     $request = SupportRequest::factory()->create(['subject' => '<script>subject()</script>', 'message' => '<script>body()</script>']);
-    Livewire::actingAs($admin)->test('pages::admin')->assertSee('&lt;script&gt;subject()&lt;/script&gt;', false)
+    Livewire::actingAs($admin)->test('pages::admin')->call('showInbox', 'new')->assertSee('&lt;script&gt;subject()&lt;/script&gt;', false)
         ->assertSee('&lt;script&gt;body()&lt;/script&gt;', false)->assertDontSee('<script>body()</script>', false)
         ->set('statusReason', 'Internal investigation notes')->call('changeStatus', $request->id, 'resolved')->assertHasNoErrors();
     $this->actingAs($request->user)->get(route('support.index'))->assertOk()->assertSee('Resolved')->assertDontSee('Internal investigation notes');

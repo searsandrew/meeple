@@ -4,6 +4,8 @@ use App\Actions\ManageSupportRequests;
 use App\Actions\RecoverUserOperations;
 use App\Models\AdminAuditLog;
 use App\Models\BggCollectionStatus;
+use App\Models\GameNight;
+use App\Models\Group;
 use App\Models\SupportRequest;
 use App\Models\SupportRequestStatus;
 use App\Models\User;
@@ -18,10 +20,13 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new #[Title('Support admin')] class extends Component {
+new #[Title('Meeple admin')] class extends Component {
     use WithPagination;
 
-    public string $workspace = 'inbox';
+    public string $workspace = 'overview';
+    public string $directorySearch = '';
+    public string $directoryVerification = 'all';
+    public string $directoryImportStatus = 'all';
     #[Locked]
     public ?int $selectedRequestId = null;
     public string $statusFilter = 'new';
@@ -111,6 +116,7 @@ new #[Title('Support admin')] class extends Component {
     public function selectRequest(int $requestId): void
     {
         Gate::authorize('administer-support');
+        $this->workspace = 'inbox';
         $this->selectedRequestId = SupportRequest::query()->where('status', $this->statusFilter)->findOrFail($requestId)->id;
         $this->reset('statusReason');
         $this->resetValidation();
@@ -143,6 +149,112 @@ new #[Title('Support admin')] class extends Component {
         return $query->where(fn (Builder $query) => $query->where('bgg_collection_status', BggCollectionStatus::Failed)
             ->orWhere(fn (Builder $query) => $query->whereIn('bgg_collection_status', [BggCollectionStatus::Queued, BggCollectionStatus::Processing, BggCollectionStatus::Waiting])
                 ->where(fn (Builder $query) => $query->whereNull('bgg_collection_requested_at')->orWhere('bgg_collection_requested_at', '<=', now()->subMinutes(15)))));
+    }
+
+    public function showDirectory(string $verification = 'all'): void
+    {
+        abort_unless(in_array($verification, ['all', 'verified', 'unverified'], true), 422);
+        $this->workspace = 'directory';
+        $this->reset('directorySearch', 'directoryImportStatus');
+        $this->directoryVerification = $verification;
+        $this->resetDirectoryPage();
+    }
+
+    public function updatedDirectorySearch(): void
+    {
+        $this->resetDirectoryPage();
+        $this->validateOnly('directorySearch', ['directorySearch' => ['string', 'max:100']]);
+    }
+
+    public function updatedDirectoryVerification(): void
+    {
+        $this->resetDirectoryPage();
+        $this->validateOnly('directoryVerification', ['directoryVerification' => ['in:all,verified,unverified']]);
+    }
+
+    public function updatedDirectoryImportStatus(): void
+    {
+        $this->resetDirectoryPage();
+        $allowed = implode(',', array_column(BggCollectionStatus::cases(), 'value'));
+        $this->validateOnly('directoryImportStatus', ['directoryImportStatus' => ['in:all,attention,'.$allowed]]);
+    }
+
+    public function clearDirectoryFilters(): void
+    {
+        $this->reset('directorySearch', 'directoryVerification', 'directoryImportStatus');
+        $this->resetValidation(['directorySearch', 'directoryVerification', 'directoryImportStatus']);
+        $this->resetDirectoryPage();
+    }
+
+    private function resetDirectoryPage(): void
+    {
+        $this->resetPage('directoryPage');
+        unset($this->directory);
+    }
+
+    public function refreshOverview(): void
+    {
+        unset($this->overview, $this->recentUsers, $this->stats);
+    }
+
+    /** @return array{total_users: int, verified_users: int, signups_7_days: int, signups_30_days: int, groups: int, upcoming_game_nights: int, active_24_hours: int, active_7_days: int, active_30_days: int} */
+    #[Computed]
+    public function overview(): array
+    {
+        $now = now();
+
+        return ['total_users' => User::query()->count(),
+            'verified_users' => User::query()->whereNotNull('email_verified_at')->count(),
+            'signups_7_days' => User::query()->whereBetween('created_at', [$now->copy()->subDays(7), $now])->count(),
+            'signups_30_days' => User::query()->whereBetween('created_at', [$now->copy()->subDays(30), $now])->count(),
+            'active_24_hours' => User::query()->whereBetween('last_active_at', [$now->copy()->subHours(24), $now])->count(),
+            'active_7_days' => User::query()->whereBetween('last_active_at', [$now->copy()->subDays(7), $now])->count(),
+            'active_30_days' => User::query()->whereBetween('last_active_at', [$now->copy()->subDays(30), $now])->count(),
+            'groups' => Group::query()->count(),
+            'upcoming_game_nights' => GameNight::query()->whereNull('canceled_at')->where('starts_at', '>', $now)->count()];
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Collection<int, User> */
+    #[Computed]
+    public function recentUsers(): \Illuminate\Database\Eloquent\Collection
+    {
+        return User::query()->select(['id', 'name', 'player_code', 'created_at'])->whereNotNull('created_at')->where('created_at', '<=', now())
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(5)->get();
+    }
+
+    /** @return LengthAwarePaginator<int, User> */
+    #[Computed]
+    public function directory(): LengthAwarePaginator
+    {
+        $query = User::query()->select(['id', 'name', 'email', 'player_code', 'created_at', 'email_verified_at', 'bgg_collection_status']);
+        $search = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr(trim($this->directorySearch), 0, 100));
+        if ($search !== '') {
+            $query->where(function (Builder $query) use ($search): void {
+                $query->whereRaw("name LIKE ? ESCAPE '!'", ['%'.$search.'%'])
+                    ->orWhereRaw("email LIKE ? ESCAPE '!'", ['%'.$search.'%']);
+                $codeSearch = ltrim($search, '#');
+                if ($codeSearch !== '') {
+                    $query->orWhereRaw("player_code LIKE ? ESCAPE '!'", ['%'.$codeSearch.'%']);
+                }
+            });
+        }
+        match ($this->directoryVerification) {
+            'all' => null,
+            'verified' => $query->whereNotNull('email_verified_at'),
+            'unverified' => $query->whereNull('email_verified_at'),
+            default => $query->whereRaw('1 = 0'),
+        };
+        if ($this->directoryImportStatus === 'attention') {
+            $this->needingAttention($query);
+        } elseif ($this->directoryImportStatus !== 'all') {
+            if (BggCollectionStatus::tryFrom($this->directoryImportStatus) === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('bgg_collection_status', $this->directoryImportStatus);
+            }
+        }
+
+        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate(20, pageName: 'directoryPage');
     }
 
     /** @return LengthAwarePaginator<int, SupportRequest> */
@@ -184,9 +296,9 @@ new #[Title('Support admin')] class extends Component {
         <div class="pointer-events-none absolute -right-12 -top-20 size-72 rounded-full border-[40px] border-teal-800/60" aria-hidden="true"></div>
         <div class="relative flex flex-wrap items-center justify-between gap-6">
             <div class="max-w-2xl space-y-3">
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-teal-200">{{ __('Meeple / Support admin') }}</p>
-                <flux:heading level="1" class="text-3xl! font-semibold! tracking-tight text-white! sm:text-4xl!">{{ __('A little help goes a long way.') }}</flux:heading>
-                <p class="max-w-xl text-sm leading-relaxed text-teal-100">{{ __('Read a request, help someone get unstuck, and leave a note for next time. Your support corner for Meeple.') }}</p>
+                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-teal-200">{{ __('Meeple / Admin') }}</p>
+                <flux:heading level="1" class="text-3xl! font-semibold! tracking-tight text-white! sm:text-4xl!">{{ __('Your community, at a glance.') }}</flux:heading>
+                <p class="max-w-xl text-sm leading-relaxed text-teal-100">{{ __('See how Meeple is growing, find your people, and help them get back to game night.') }}</p>
             </div>
             <div class="flex items-center gap-2 rounded-full border border-teal-700 bg-teal-800/60 px-4 py-2 text-xs font-medium text-teal-100"><flux:icon.shield-check class="size-4" />{{ __('Private · Admin access only') }}</div>
         </div>
@@ -209,14 +321,88 @@ new #[Title('Support admin')] class extends Component {
 
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-700">
         <nav class="flex flex-wrap gap-1" aria-label="{{ __('Support workspace') }}">
-            @foreach (['inbox' => __('Inbox'), 'users' => __('People & recovery'), 'activity' => __('Activity')] as $view => $label)
+            @foreach (['overview' => __('Overview'), 'directory' => __('User directory'), 'inbox' => __('Inbox'), 'users' => __('Recovery'), 'activity' => __('Activity')] as $view => $label)
                 <flux:button wire:key="workspace-{{ $view }}" wire:click="$set('workspace', '{{ $view }}')" :variant="$workspace === $view ? 'primary' : 'ghost'" :aria-current="$workspace === $view ? 'page' : null">{{ $label }}</flux:button>
             @endforeach
         </nav>
         <span class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Every change leaves a trail.') }}</span>
     </div>
 
-    @if ($workspace === 'inbox')
+    @if ($workspace === 'overview')
+        <section class="space-y-6" aria-labelledby="overview-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><flux:heading id="overview-heading" size="lg">{{ __('Community overview') }}</flux:heading><flux:text class="mt-1">{{ __('Accounts, signups, and plans for the next game night.') }}</flux:text></div><flux:button wire:click="refreshOverview" icon="arrow-path" size="sm">{{ __('Refresh counts') }}</flux:button></div>
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach ([
+                    ['key' => 'total_users', 'label' => __('Total users'), 'description' => __('All registered accounts'), 'icon' => 'users'],
+                    ['key' => 'verified_users', 'label' => __('Verified users'), 'description' => __('Accounts with verified email'), 'icon' => 'shield-check'],
+                    ['key' => 'active_24_hours', 'label' => __('Active · 24 hours'), 'description' => __('Users with a signed-in page visit in the past 24 hours'), 'icon' => 'users'],
+                    ['key' => 'active_7_days', 'label' => __('Active · 7 days'), 'description' => __('Users with a signed-in page visit in the past 7 days'), 'icon' => 'users'],
+                    ['key' => 'active_30_days', 'label' => __('Active · 30 days'), 'description' => __('Users with a signed-in page visit in the past 30 days'), 'icon' => 'users'],
+                    ['key' => 'signups_7_days', 'label' => __('Signups · 7 days'), 'description' => __('New accounts in the past 7 days'), 'icon' => 'user-circle'],
+                    ['key' => 'signups_30_days', 'label' => __('Signups · 30 days'), 'description' => __('New accounts in the past 30 days'), 'icon' => 'user-circle'],
+                    ['key' => 'groups', 'label' => __('Groups'), 'description' => __('Gaming groups created'), 'icon' => 'user-group'],
+                    ['key' => 'upcoming_game_nights', 'label' => __('Upcoming game nights'), 'description' => __('Future nights, excluding cancellations'), 'icon' => 'calendar-days'],
+                ] as $metric)
+                    <flux:card wire:key="overview-{{ $metric['key'] }}" class="rounded-2xl!">
+                        <div class="flex items-center justify-between gap-3"><p class="text-sm font-medium text-zinc-600 dark:text-zinc-300">{{ $metric['label'] }}</p><span class="flex size-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"><flux:icon :name="$metric['icon']" class="size-5" /></span></div>
+                        <p class="mt-4 text-4xl font-semibold tracking-tight text-zinc-900 dark:text-white">{{ number_format($this->overview[$metric['key']]) }}</p>
+                        <p class="mt-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">{{ $metric['description'] }}</p>
+                    </flux:card>
+                @endforeach
+            </div>
+            <p class="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">{{ __('Active users are counted from successful signed-in page visits, with timestamps updated at most every five minutes. Automatic polling does not count. Tracking starts with this version; earlier visits are not included.') }}</p>
+            <div class="grid items-start gap-5 lg:grid-cols-3">
+                <flux:card class="space-y-5 rounded-2xl! lg:col-span-2">
+                    <div class="flex flex-wrap items-center justify-between gap-3"><flux:heading size="lg">{{ __('Newest members') }}</flux:heading><flux:button wire:click="showDirectory" size="sm" variant="ghost" icon-trailing="arrow-right">{{ __('Browse all users') }}</flux:button></div>
+                    @forelse ($this->recentUsers as $user)
+                        <div wire:key="recent-user-{{ $user->id }}" class="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-700"><div class="flex min-w-0 items-center gap-3"><flux:avatar :initials="$user->initials()" /><div class="min-w-0"><p class="truncate text-sm font-medium">{{ $user->name }}</p><p class="text-xs text-zinc-500">{{ __('Joined') }} {{ $user->created_at->diffForHumans() }}</p></div></div><flux:button wire:click="selectUser({{ $user->id }})" size="sm" :aria-label="__('View :name', ['name' => $user->name])">{{ __('View user') }}</flux:button></div>
+                    @empty
+                        <flux:text>{{ __('New accounts will appear here.') }}</flux:text>
+                    @endforelse
+                </flux:card>
+                <flux:card class="space-y-4 rounded-2xl! border-teal-200! bg-teal-50! dark:border-teal-900! dark:bg-teal-950/40!">
+                    <flux:heading size="lg">{{ __('A good place to start') }}</flux:heading>
+                    <flux:text>{{ __('Browse the directory to find any member, or check the recovery queue for failed and stalled imports.') }}</flux:text>
+                    <flux:button wire:click="showDirectory" class="w-full">{{ __('Open user directory') }}</flux:button>
+                    <flux:button wire:click="showImportsToCheck" class="w-full" variant="primary">{{ __('Check imports') }} ({{ $this->stats['attention'] }})</flux:button>
+                    @if (app()->isLocal())<p class="text-xs leading-relaxed text-teal-800 dark:text-teal-200">{{ __('Totals include any local demo accounts.') }}</p>@endif
+                </flux:card>
+            </div>
+        </section>
+    @elseif ($workspace === 'directory')
+        <section class="space-y-5" aria-labelledby="directory-heading">
+            <div class="flex flex-wrap items-center justify-between gap-3"><div><flux:heading id="directory-heading" size="lg">{{ __('User directory') }}</flux:heading><flux:text class="mt-1">{{ __('Every registered account, with a path to their recovery tools.') }}</flux:text></div><flux:badge color="teal">{{ number_format($this->directory->total()) }} {{ __('matching users') }}</flux:badge></div>
+            <flux:card class="space-y-4 rounded-2xl!">
+                <div class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <flux:input wire:model.live.debounce.300ms="directorySearch" :label="__('Search users')" icon="magnifying-glass" placeholder="Name, email, or player code" maxlength="100" class="xl:col-span-2" />
+                    <flux:select wire:model.live="directoryVerification" :label="__('Email verification')"><option value="all">{{ __('All accounts') }}</option><option value="verified">{{ __('Verified') }}</option><option value="unverified">{{ __('Not verified') }}</option></flux:select>
+                    <flux:select wire:model.live="directoryImportStatus" :label="__('Collection import')"><option value="all">{{ __('All import states') }}</option><option value="attention">{{ __('Needs attention') }}</option>@foreach (BggCollectionStatus::cases() as $status)<option wire:key="directory-import-{{ $status->value }}" value="{{ $status->value }}">{{ $status->label() }}</option>@endforeach</flux:select>
+                </div>
+                @if ($directorySearch !== '' || $directoryVerification !== 'all' || $directoryImportStatus !== 'all')<flux:button wire:click="clearDirectoryFilters" size="sm" variant="ghost">{{ __('Clear filters') }}</flux:button>@endif
+            </flux:card>
+            <flux:card class="w-full min-w-0 overflow-hidden rounded-2xl! p-0!">
+                <div class="w-full min-w-0 overflow-x-auto" role="region" aria-label="{{ __('Registered users') }}" tabindex="0">
+                    <flux:table container:class="w-full min-w-0 [&_ui-table-scroll-area]:block [&_ui-table-scroll-area]:w-full" class="w-full min-w-[900px] table-auto! [&_[data-flux-column]]:bg-zinc-50 [&_[data-flux-column]]:px-5! [&_[data-flux-column]]:py-4! [&_[data-flux-cell]]:px-5! [&_[data-flux-cell]]:py-4! dark:[&_[data-flux-column]]:bg-zinc-800/50">
+                        <flux:table.columns><flux:table.column>{{ __('Person') }}</flux:table.column><flux:table.column>{{ __('Email') }}</flux:table.column><flux:table.column>{{ __('Joined') }}</flux:table.column><flux:table.column>{{ __('Verification') }}</flux:table.column><flux:table.column>{{ __('Import') }}</flux:table.column><flux:table.column align="end"><span class="sr-only">{{ __('Actions') }}</span></flux:table.column></flux:table.columns>
+                        <flux:table.rows>
+                            @foreach ($this->directory as $user)
+                                <flux:table.row wire:key="directory-user-{{ $user->id }}">
+                                    <flux:table.cell><div class="flex items-center gap-3"><flux:avatar size="sm" :initials="$user->initials()" /><div><p class="font-medium text-zinc-900 dark:text-white">{{ $user->name }}</p><p class="mt-1 font-mono text-xs text-zinc-500">{{ $user->player_code }}</p></div></div></flux:table.cell>
+                                    <flux:table.cell>{{ $user->email }}</flux:table.cell>
+                                    <flux:table.cell>{{ $user->created_at?->format('M j, Y') ?? __('Not recorded') }}</flux:table.cell>
+                                    <flux:table.cell><flux:badge size="sm" :color="$user->hasVerifiedEmail() ? 'teal' : 'amber'">{{ $user->hasVerifiedEmail() ? __('Verified') : __('Not verified') }}</flux:badge></flux:table.cell>
+                                    <flux:table.cell><flux:badge size="sm" :color="match ($user->bgg_collection_status) { BggCollectionStatus::Ready => 'teal', BggCollectionStatus::Failed => 'red', BggCollectionStatus::NotImported => 'zinc', default => 'amber' }">{{ $user->bgg_collection_status->label() }}</flux:badge></flux:table.cell>
+                                    <flux:table.cell align="end"><flux:button size="sm" wire:click="selectUser({{ $user->id }})" :aria-label="__('View and recover :name', ['name' => $user->name])">{{ __('View & recover') }}</flux:button></flux:table.cell>
+                                </flux:table.row>
+                            @endforeach
+                        </flux:table.rows>
+                    </flux:table>
+                </div>
+                @if ($this->directory->isEmpty())<div class="border-t border-zinc-100 p-10 text-center dark:border-zinc-700"><flux:icon.magnifying-glass class="mx-auto mb-3 size-8 text-teal-600" /><flux:heading>{{ __('No matching users.') }}</flux:heading><flux:text class="mt-2">{{ __('Try another search or clear the filters.') }}</flux:text></div>@endif
+                <div class="border-t border-zinc-100 px-5 py-4 dark:border-zinc-700"><flux:pagination :paginator="$this->directory" /></div>
+            </flux:card>
+        </section>
+    @elseif ($workspace === 'inbox')
         <div class="grid items-start gap-5 lg:grid-cols-5">
             <aside class="min-w-0 space-y-4 lg:col-span-2" aria-label="{{ __('Private inbox') }}">
                 <div class="flex items-center justify-between gap-3"><flux:heading size="lg">{{ __('Private inbox') }}</flux:heading><flux:badge size="sm" color="amber">{{ $this->stats['new'] }} {{ __('new') }}</flux:badge></div>
