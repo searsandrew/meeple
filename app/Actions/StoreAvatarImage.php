@@ -16,6 +16,9 @@ class StoreAvatarImage
         if (! function_exists('imagecreatefromstring')) {
             throw ValidationException::withMessages(['avatarUpload' => __('Photo processing is unavailable. Please try again later.')]);
         }
+        if ($info[2] === IMAGETYPE_JPEG && ! str_ends_with(rtrim($bytes, "\0\r\n\t "), "\xff\xd9")) {
+            throw ValidationException::withMessages(['avatarUpload' => __('This photo could not be processed. Try another image.')]);
+        }
         $image = @imagecreatefromstring($bytes);
         if ($image === false) {
             throw ValidationException::withMessages(['avatarUpload' => __('This photo could not be processed. Try another image.')]);

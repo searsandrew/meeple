@@ -2,6 +2,8 @@
 
 use App\Models\AvatarSource;
 use App\Models\User;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -11,6 +13,136 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     config(['avatars.enabled' => true, 'avatars.disk' => 'local', 'avatars.daily_limit' => 25, 'avatars.key' => null]);
+});
+
+function detailedAvatarJpeg(): string
+{
+    $image = imagecreatetruecolor(256, 256);
+    for ($y = 0; $y < 256; $y++) {
+        for ($x = 0; $x < 256; $x++) {
+            imagesetpixel($image, $x, $y, (($x * 13 % 256) << 16) | (($y * 7 % 256) << 8) | (($x + $y) % 256));
+        }
+    }
+    ob_start();
+    imagejpeg($image, null, 90);
+
+    return (string) ob_get_clean();
+}
+
+test('a remote photo arriving in small chunks retains the pixels at the bottom of the image', function (bool $endsAfterEmptyRead) {
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    $jpeg = detailedAvatarJpeg();
+    $body = Utils::streamFor($jpeg);
+    $readEmptyChunk = false;
+    $stream = FnStream::decorate($body, [
+        'read' => function (int $length) use ($body, &$readEmptyChunk): string {
+            $chunk = $body->read(min($length, 1024));
+            $readEmptyChunk = $chunk === '';
+
+            return $chunk;
+        },
+        'eof' => function () use ($endsAfterEmptyRead, &$readEmptyChunk, $body): bool {
+            return $endsAfterEmptyRead ? $readEmptyChunk : $body->eof();
+        },
+    ]);
+    Http::fake(['https://unavatar.io/x/example?fallback=false' => Http::response($stream, 200, ['Content-Type' => 'image/jpeg'])]);
+    $user = User::factory()->create(['avatar_source' => AvatarSource::X, 'avatar_identifier' => 'example']);
+
+    $response = $this->actingAs($user)->get($user->avatarUrl())->assertOk()->assertHeader('Content-Type', 'image/png');
+
+    $expected = imagecreatefromstring($jpeg);
+    $actual = imagecreatefromstring($response->getContent());
+    expect(imagecolorat($actual, 128, 240))->toBe(imagecolorat($expected, 128, 240));
+    $this->get($user->avatarUrl())->assertOk();
+    Http::assertSentCount(1);
+})->with(['ends with final data chunk' => false, 'ends with empty read' => true]);
+
+test('an incomplete jpeg is rejected instead of being saved with gray missing pixels', function () {
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    Http::fake(['https://unavatar.io/x/example?fallback=false' => Http::response(substr(detailedAvatarJpeg(), 0, 2048), 200, ['Content-Type' => 'image/jpeg'])]);
+    $user = User::factory()->create(['avatar_source' => AvatarSource::X, 'avatar_identifier' => 'example']);
+
+    $this->actingAs($user)->get($user->avatarUrl())->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+
+    expect(Storage::disk('local')->allFiles('avatars/remote'))->toBe([]);
+    Http::assertSentCount(1);
+});
+
+test('photos cached by the old partial reader are fetched again and then cached normally', function () {
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    $oldPath = 'avatars/remote/partial.png';
+    Storage::disk('local')->put($oldPath, 'old partially decoded photo');
+    Cache::put('avatar-v1:'.hash_hmac('sha256', 'x:example', (string) config('app.key')), ['status' => 'ready', 'path' => $oldPath], 604800);
+    Http::fake(['https://unavatar.io/x/example?fallback=false' => Http::response(detailedAvatarJpeg(), 200)]);
+    $user = User::factory()->create(['avatar_source' => AvatarSource::X, 'avatar_identifier' => 'example']);
+
+    $this->actingAs($user)->get($user->avatarUrl())->assertOk()->assertHeader('Content-Type', 'image/png');
+    $this->get($user->avatarUrl())->assertOk();
+
+    Http::assertSentCount(1);
+});
+
+test('interrupted image streams fall back to initials without caching a partial photo', function (string $failure) {
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    $body = Utils::streamFor(detailedAvatarJpeg());
+    $stream = FnStream::decorate($body, ['read' => function (int $length) use ($body, $failure): string {
+        if ($body->tell() >= 1024) {
+            if ($failure === 'exception') {
+                throw new RuntimeException('Read timed out.');
+            }
+
+            return '';
+        }
+
+        return $body->read(min($length, 1024));
+    }]);
+    Http::fake(['https://unavatar.io/x/example?fallback=false' => Http::response($stream, 200)]);
+    $user = User::factory()->create(['avatar_source' => AvatarSource::X, 'avatar_identifier' => 'example']);
+
+    $this->actingAs($user)->get($user->avatarUrl())->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+    $this->get($user->avatarUrl())->assertOk();
+
+    expect(Storage::disk('local')->allFiles('avatars/remote'))->toBe([]);
+    Http::assertSentCount(1);
+})->with(['exception', 'stalled']);
+
+test('oversized downloads stop at the size limit and are never stored', function () {
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    $body = Utils::streamFor(detailedAvatarJpeg().str_repeat('x', 3 * 1024 * 1024));
+    $bytesRead = 0;
+    $stream = FnStream::decorate($body, ['read' => function (int $length) use ($body, &$bytesRead): string {
+        $chunk = $body->read($length);
+        $bytesRead += strlen($chunk);
+
+        return $chunk;
+    }]);
+    Http::fake(['https://unavatar.io/x/example?fallback=false' => Http::response($stream, 200)]);
+    $user = User::factory()->create(['avatar_source' => AvatarSource::X, 'avatar_identifier' => 'example']);
+
+    $this->actingAs($user)->get($user->avatarUrl())->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+
+    expect($bytesRead)->toBe(2 * 1024 * 1024 + 1);
+    expect(Storage::disk('local')->allFiles('avatars/remote'))->toBe([]);
+    Http::assertSentCount(1);
+});
+
+test('uploading an incomplete jpeg keeps the saved photo and shows a processing error', function () {
+    Storage::fake('local');
+    Http::preventStrayRequests();
+    $user = User::factory()->create(['avatar_source' => AvatarSource::Initials]);
+    $file = UploadedFile::fake()->createWithContent('incomplete.jpg', substr(detailedAvatarJpeg(), 0, 2048));
+
+    Livewire::actingAs($user)->test('pages::settings.profile')->set('avatarSource', 'upload')->set('avatarUpload', $file)
+        ->call('saveAvatar')->assertHasErrors('avatarUpload')->assertSee('This photo could not be processed.');
+
+    expect($user->fresh()->avatar_source)->toBe(AvatarSource::Initials);
+    expect(Storage::disk('local')->allFiles('avatars/uploads'))->toBe([]);
+    Http::assertNothingSent();
 });
 
 test('automatic photos are fetched once cached privately and served through a local player code URL', function () {

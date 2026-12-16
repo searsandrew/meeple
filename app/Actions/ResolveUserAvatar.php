@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Psr\Http\Message\StreamInterface;
+use RuntimeException;
 
 class ResolveUserAvatar
 {
@@ -27,7 +29,7 @@ class ResolveUserAvatar
             AvatarSource::Gravatar => hash('sha256', strtolower(trim($user->email))),
             default => (string) $identifier,
         };
-        $key = 'avatar-v1:'.hash_hmac('sha256', $source->value.':'.$identity, (string) config('app.key'));
+        $key = 'avatar-v2:'.hash_hmac('sha256', $source->value.':'.$identity, (string) config('app.key'));
         $cached = $this->cached($key);
         if (! $refresh && $cached !== null) {
             return $cached;
@@ -51,7 +53,7 @@ class ResolveUserAvatar
             }
             RateLimiter::hit('unavatar:daily', 86400);
             try {
-                $request = Http::connectTimeout(2)->timeout(6)->withoutRedirecting()->withOptions(['stream' => true]);
+                $request = Http::connectTimeout(2)->timeout(6)->withoutRedirecting()->withOptions(['stream' => true, 'read_timeout' => 6]);
                 if (filled(config('avatars.key'))) {
                     $request = $request->withHeaders(['x-api-key' => config('avatars.key')]);
                 }
@@ -64,7 +66,7 @@ class ResolveUserAvatar
                 } elseif ($response->status() === 404) {
                     $result['status'] = 'missing';
                 } elseif ($response->successful()) {
-                    $bytes = $response->toPsrResponse()->getBody()->read(2 * 1024 * 1024 + 1);
+                    $bytes = $this->readImage($response->toPsrResponse()->getBody());
                     $path = 'avatars/remote/'.substr($key, 10).'.png';
                     app(StoreAvatarImage::class)->store($bytes, $path);
                     $result = ['status' => 'ready', 'path' => $path];
@@ -82,6 +84,31 @@ class ResolveUserAvatar
         } finally {
             $lock->release();
         }
+    }
+
+    private function readImage(StreamInterface $stream): string
+    {
+        $bytes = '';
+        $limit = 2 * 1024 * 1024;
+        try {
+            while (strlen($bytes) <= $limit) {
+                $chunk = $stream->read(min(8192, $limit + 1 - strlen($bytes)));
+                $finished = $stream->eof();
+                if ($chunk === '' && ! $finished) {
+                    throw new RuntimeException('Avatar download stalled before reaching the end.');
+                }
+                $bytes .= $chunk;
+                if ($finished) {
+                    break;
+                }
+            }
+        } catch (RuntimeException) {
+            throw ValidationException::withMessages(['avatarUpload' => __('The photo download did not finish. Please try again.')]);
+        } finally {
+            $stream->close();
+        }
+
+        return $bytes;
     }
 
     /** @return array{status: string, path: string|null}|null */
