@@ -147,10 +147,11 @@ test('any registered player can create a private design before joining a group',
 
 test('published designs appear across groups while private designs stay hidden', function () {
     $published = publishedDesign();
-    $private = ScorecardTemplate::factory()->create(['name' => 'Hidden design']);
+    $private = ScorecardTemplate::factory()->create(['name' => 'Unshared secret scoring']);
     $reader = User::factory()->create();
 
-    Livewire::actingAs($reader)->test('pages::scorecard-designs.index')->assertSee($published->name)->assertDontSee($private->name);
+    Livewire::actingAs($reader)->test('pages::scorecard-designs.index')->assertSee($published->game_name)->assertDontSee($private->name);
+    Livewire::test('pages::scorecard-designs.game', ['gameKey' => $published->game_key])->assertSee($published->name)->assertDontSee($private->name);
     $this->get(route('scorecard-designs.show', $published))->assertOk();
     $this->get(route('scorecard-designs.show', $private))->assertNotFound();
     $this->get(route('scorecard-designs.edit', $private))->assertNotFound();
@@ -163,7 +164,7 @@ test('directory filters by game and includes my private drafts', function () {
     $mine = app(ManageScorecardDesigns::class)->save($author, scoringDesign(), '', false);
     publishedDesign(scoringDesign(overrides: ['name' => 'Another design', 'gameName' => 'Another game']));
 
-    Livewire::actingAs($author)->test('pages::scorecard-designs.index')->set('filter', 'mine')->assertSee($mine->name)->assertDontSee('Another design');
+    Livewire::actingAs($author)->test('pages::scorecard-designs.index')->set('filter', 'mine')->assertSee($mine->game_name)->assertDontSee('Another game');
     Livewire::test('pages::scorecard-designs.index')->set('search', 'Cascadia')->assertDontSee('Another design')->assertDontSee($mine->name);
 });
 
@@ -432,6 +433,6 @@ test('edition notes remain escaped on directory cards', function () {
     $design->description = '<script>edition()</script>';
     $design->save();
 
-    $this->actingAs(User::factory()->create())->get(route('scorecard-designs.index'))->assertOk()
+    $this->actingAs(User::factory()->create())->get(route('scorecard-designs.game', ['gameKey' => $design->game_key]))->assertOk()
         ->assertSee('&lt;script&gt;edition()', false)->assertDontSee('<script>edition()</script>', false);
 });

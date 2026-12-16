@@ -3,6 +3,7 @@
 use App\Actions\ManageScorecardDesigns;
 use App\Actions\ScorecardLayouts;
 use App\Models\ScorecardTemplate;
+use App\Models\Game;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -16,6 +17,8 @@ use Livewire\Component;
 new #[Title('Scorecard designer')] class extends Component {
     #[Locked]
     public ?int $templateId = null;
+    #[Locked]
+    public ?int $gameId = null;
     #[Locked]
     public ?int $revision = null;
     #[Locked]
@@ -44,6 +47,7 @@ new #[Title('Scorecard designer')] class extends Component {
         if ($template?->exists) {
             $this->authorize('update', $template);
             $this->templateId = $template->id;
+            $this->gameId = $template->game_id;
             $this->revision = $template->revision;
             $this->sharedWithGroup = $template->group_id !== null;
             $definition = $template->definition;
@@ -61,8 +65,23 @@ new #[Title('Scorecard designer')] class extends Component {
                     'thresholdText' => implode("\n", array_map(fn (array $item): string => $item['minimum'].': '.$item['points'], $rule['thresholds']))];
             }
         } else {
+            $selected = request()->query('game');
+            if ($selected !== null) {
+                Validator::make(['game' => $selected], ['game' => ['required', 'integer', 'min:1']])->validate();
+                $game = Game::query()->availableTo(Auth::user())->findOrFail($selected);
+                $this->gameId = $game->id;
+                $this->gameName = $game->name;
+            } elseif (request()->has('gameName')) {
+                $data = Validator::make(['gameName' => request()->query('gameName')], ['gameName' => ['required', 'string', 'max:255']])->validate();
+                $this->gameName = Str::squish($data['gameName']);
+            }
             $this->addCategory();
         }
+    }
+
+    public function updatedGameName(): void
+    {
+        $this->gameId = null;
     }
 
     public function updatedRows(mixed $value, ?string $key = null): void
@@ -194,7 +213,7 @@ new #[Title('Scorecard designer')] class extends Component {
     public function save(ManageScorecardDesigns $designs): void
     {
         $template = $this->templateId === null ? null : ScorecardTemplate::query()->findOrFail($this->templateId);
-        $saved = $designs->save(Auth::user(), $this->definition(), $this->description, $this->publish, $template, $this->revision);
+        $saved = $designs->save(Auth::user(), $this->definition(), $this->description, $this->publish, $template, $this->revision, $this->gameId);
         Flux::toast(text: __('Scorecard design saved.'));
         $this->redirectRoute('scorecard-designs.show', ['template' => $saved], navigate: true);
     }
@@ -206,12 +225,18 @@ new #[Title('Scorecard designer')] class extends Component {
         <div class="max-w-2xl"><p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('YOUR RULES. EVERYONE’S GAME NIGHT.') }}</p><flux:heading level="1" size="xl" class="mt-2">{{ $templateId ? __('Edit your scorecard design') : __('Create a scorecard design') }}</flux:heading><flux:text class="mt-2">{{ __('Turn counts, bonuses, and penalties into a reusable sheet. Try a sample player as you build.') }}</flux:text></div>
         <flux:badge color="amber">{{ $templateId ? __('Editing saved design') : __('Unsaved design') }}</flux:badge>
     </div>
-    <form wire:submit="save" class="space-y-6">
+    @if (blank($gameName))
+        <flux:callout color="teal"><flux:callout.heading>{{ __('Choose your game first') }}</flux:callout.heading><flux:callout.text>{{ __('See existing scorecards and select a game before building your own variant.') }}</flux:callout.text><x-slot name="actions"><flux:button :href="route('scorecard-designs.create')" wire:navigate>{{ __('Choose a game') }}</flux:button></x-slot></flux:callout>
+    @endif
+    @if (filled($gameName))
+    <flux:callout color="teal"><flux:callout.heading>{{ $gameName }}</flux:callout.heading><flux:callout.text>{{ __('Creating scoring rules for this game.') }} @unless ($templateId)<flux:link :href="route('scorecard-designs.create')" wire:navigate>{{ __('Choose a different game') }}</flux:link>@endunless</flux:callout.text></flux:callout>
+    @endif
+    <form wire:submit="save" class="space-y-6" @if (blank($gameName)) hidden @endif>
         <div class="grid items-start gap-6 lg:grid-cols-3">
             <div class="min-w-0 space-y-6 lg:col-span-2">
                 <flux:card class="space-y-4 rounded-2xl!">
                     <div><flux:heading level="2" size="lg">{{ __('About this sheet') }}</flux:heading><flux:text size="sm" class="mt-1">{{ __('Give players a recognizable game and edition name.') }}</flux:text></div>
-                    <div class="grid gap-4 sm:grid-cols-2"><flux:input wire:model.live.debounce.400ms="name" :label="__('Design name / edition')" placeholder="{{ __('Base game scoring') }}" maxlength="150" /><flux:input wire:model.live.debounce.400ms="gameName" :label="__('Game name')" maxlength="255" /></div>
+                    <div class="grid gap-4 sm:grid-cols-2"><flux:input wire:model.live.debounce.400ms="name" :label="__('Design name / edition')" placeholder="{{ __('Base game scoring') }}" maxlength="150" /><flux:input wire:model.live.debounce.400ms="gameName" :label="__('Game name')" :readonly="$templateId === null" maxlength="255" /></div>
                     <flux:textarea wire:model="description" :label="__('Instructions and edition notes')" :description="__('Explain expansions, house rules, or anything players should know.')" rows="3" maxlength="3000" />
                 </flux:card>
                 <section class="space-y-4" aria-labelledby="categories-heading">

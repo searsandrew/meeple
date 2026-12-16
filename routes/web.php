@@ -20,7 +20,9 @@ Route::livewire('admin', 'pages::admin')->middleware(['auth', 'verified', 'can:a
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('friends', 'pages::friends')->name('friends.index');
     Route::livewire('scorecard-designs', 'pages::scorecard-designs.index')->name('scorecard-designs.index');
-    Route::livewire('scorecard-designs/create', 'pages::scorecard-designs.edit')->name('scorecard-designs.create');
+    Route::livewire('scorecard-designs/create', 'pages::scorecard-designs.choose-game')->name('scorecard-designs.create');
+    Route::livewire('scorecard-designs/build', 'pages::scorecard-designs.edit')->name('scorecard-designs.build');
+    Route::livewire('scorecard-designs/games/{gameKey}', 'pages::scorecard-designs.game')->where('gameKey', '[a-f0-9]{64}')->name('scorecard-designs.game');
     Route::livewire('scorecard-designs/{template}/edit', 'pages::scorecard-designs.edit')->name('scorecard-designs.edit');
     Route::livewire('scorecard-designs/{template}', 'pages::scorecard-designs.show')->name('scorecard-designs.show');
     Route::livewire('scorecards/{scorecard}', 'pages::scorecards.show')->name('scorecards.show');
