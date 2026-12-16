@@ -158,6 +158,43 @@ class ScorecardLayouts
     }
 
     /**
+     * @param  Layout  $definition
+     * @param  list<string>  $values
+     * @return array{scores: list<string|null>, total: string|null, subtotal: string|null, completed: int, count: int}
+     */
+    public function previewScores(array $definition, array $values): array
+    {
+        $scores = [];
+        $offset = 0;
+        foreach ($this->rules($definition) as $index => $rule) {
+            $raw = [];
+            foreach (array_keys($rule['inputs']) as $inputIndex) {
+                $raw[] = $values[$offset + $inputIndex] ?? '';
+            }
+            $offset += count($rule['inputs']);
+            $category = array_replace($definition, ['categories' => [$definition['categories'][$index]], 'rules' => [$rule]]);
+            try {
+                $scores[] = $this->score($category, $raw)[0];
+            } catch (ValidationException) {
+                $scores[] = null;
+            }
+        }
+        $completed = count(array_filter($scores, is_string(...)));
+        $subtotal = array_sum(array_map(fn (?string $score): int => $score === null ? 0 : $this->cents($score), $scores));
+        $total = null;
+        if ($completed === count($scores)) {
+            try {
+                $completeScores = $this->score($definition, $values);
+                $total = $this->points(array_sum(array_map($this->cents(...), $completeScores)));
+            } catch (ValidationException) {
+                $total = null;
+            }
+        }
+
+        return ['scores' => $scores, 'total' => $total, 'subtotal' => abs($subtotal) > 999999999999 ? null : $this->points($subtotal), 'completed' => $completed, 'count' => count($scores)];
+    }
+
+    /**
      * @param  ScoringRule  $rule
      * @param  list<string>  $values
      */

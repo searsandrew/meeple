@@ -253,6 +253,23 @@ new #[Title('Scorecard designer')] class extends Component {
         unset($this->livePreview);
     }
 
+    #[Computed]
+    public function sampleDefinition(): ?array
+    {
+        try {
+            return $this->definition(forPreview: true);
+        } catch (ValidationException) {
+            return null;
+        }
+    }
+
+    /** @return array{scores: list<string|null>, total: string|null, subtotal: string|null, completed: int, count: int}|null */
+    #[Computed]
+    public function sheetPreview(): ?array
+    {
+        return $this->sampleDefinition === null ? null : $this->layouts->previewScores($this->sampleDefinition, $this->previewValues);
+    }
+
     /** @return array{scores: list<string>, total: string|null, message: string|null} */
     #[Computed]
     public function livePreview(): array
@@ -477,27 +494,23 @@ new #[Title('Scorecard designer')] class extends Component {
                     </flux:accordion.item>
                 </flux:accordion>
             </div>
-            <aside id="sample-preview" class="min-w-0 scroll-mt-24 space-y-4 rounded-2xl border border-teal-900/10 bg-white p-4 sm:p-5 xl:sticky xl:top-24 dark:border-zinc-700 dark:bg-zinc-900 xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto" aria-labelledby="preview-heading">
-                <div><p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('TRY A SAMPLE PLAYER') }}</p><flux:heading level="2" size="lg" id="preview-heading" class="mt-2">{{ __('Live scoring preview') }}</flux:heading><flux:button href="#categories-heading" variant="ghost" class="mt-2 min-h-11 xl:hidden">{{ __('Back to categories') }}</flux:button><flux:text size="sm" class="mt-2">{{ __('Change a rule or sample value to recalculate. Nothing here records a play.') }}</flux:text></div>
-                <div class="rounded-xl bg-teal-900 p-4 text-white dark:bg-teal-950" aria-live="polite"><p class="text-xs text-teal-200">{{ __('SAMPLE TOTAL') }}</p><p class="mt-1 text-3xl font-semibold tabular-nums">{{ $this->livePreview['total'] ?? '—' }}</p><p class="mt-2 text-sm text-teal-100">{{ $direction === 'highest' ? __('Highest total wins.') : __('Lowest total wins.') }}</p></div>
-                @if ($this->livePreview['message'])<flux:text size="sm" role="status">{{ $this->livePreview['message'] }}</flux:text>@endif
-                <div class="max-h-[50vh] space-y-4 overflow-y-auto p-1" role="region" aria-label="{{ __('Sample player inputs') }}" tabindex="0">
-                    @foreach ($this->testInputs as $index => $input)
-                        <div wire:key="preview-field-{{ $index }}-{{ md5($input['label']) }}"><flux:input wire:model.live.debounce.400ms="previewValues.{{ $index }}" type="number" :step="$input['integer'] ? '1' : '0.01'" :min="$input['integer'] ? '0' : '-1000000'" max="1000000" :inputmode="$input['integer'] ? 'numeric' : 'text'" :label="$input['label'] ?: __('Sample value :number', ['number' => $index + 1])" :description="$input['integer'] ? __('Whole count, including zero') : __('Points, including negative decimals')" class="[&_input]:min-h-12 [&_input]:text-lg!" /></div>
-                    @endforeach
-                </div>
-                @if ($this->livePreview['scores'] !== [])
-                    <dl class="space-y-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                        @foreach ($this->livePreview['scores'] as $index => $score)<div wire:key="preview-score-{{ $rowKeys[$index] }}" class="flex items-baseline justify-between gap-3 text-sm"><dt class="min-w-0 break-words">{{ $rows[$index]['label'] }}</dt><dd class="shrink-0 font-semibold tabular-nums">{{ $score }}</dd></div>@endforeach
-                    </dl>
+            <aside id="sample-preview" class="min-w-0 scroll-mt-24 space-y-3 rounded-2xl border border-teal-900/10 bg-white p-3 sm:p-4 xl:sticky xl:top-24 dark:border-zinc-700 dark:bg-zinc-900 xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto" aria-labelledby="preview-heading">
+                <div class="space-y-2"><p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('TRY A SAMPLE PLAYER') }}</p><flux:heading level="2" size="lg" id="preview-heading">{{ __('Live scoring preview') }}</flux:heading><flux:text size="sm">{{ __('This is the sheet players will use. Try counts and points here; nothing records a play.') }}</flux:text><flux:button href="#categories-heading" variant="ghost" class="min-h-11 xl:hidden">{{ __('Back to categories') }}</flux:button></div>
+                <x-scorecard-running-total :preview="$this->sheetPreview" :label="__('Sample total')" />
+                @if ($this->sampleDefinition !== null)
+                    <x-scorecard-sheet-fields :definition="$this->sampleDefinition" :preview="$this->sheetPreview" model="previewValues" key-prefix="builder-sample" saving-action="save" />
+                @else
+                    <flux:text size="sm" role="status">{{ __('Finish each category’s name and rule settings to preview the design.') }}</flux:text>
                 @endif
-                @if ($tieLabel !== '')<p class="break-words text-xs text-zinc-500 dark:text-zinc-400">{{ __('Tie-breaker: :label (:rule). This count is not added to the total.', ['label' => $tieLabel, 'rule' => $tieDirection === 'highest' ? __('most wins') : __('fewest wins')]) }}</p>@endif
+                @if ($tieLabel !== '')<div class="rounded-lg border border-dashed border-zinc-300 p-3 text-xs dark:border-zinc-600"><p class="font-semibold">{{ __('Tie-breaker · not added to total') }}</p><p class="mt-1 break-words">{{ __(':label (:rule)', ['label' => $tieLabel, 'rule' => $tieDirection === 'highest' ? __('most wins') : __('fewest wins')]) }}</p></div>@endif
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ $direction === 'highest' ? __('Highest total wins.') : __('Lowest total wins.') }}</p>
                 <flux:error name="scores" /><flux:error name="scores.*" />
             </aside>
         </div>
         <div role="alert"><flux:error name="design" /><flux:error name="name" /><flux:error name="gameName" /></div>
         <div class="sticky bottom-24 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-900/10 bg-white/95 p-3 shadow-lg backdrop-blur lg:bottom-4 dark:border-zinc-700 dark:bg-zinc-900/95">
-            <p class="hidden text-sm text-zinc-600 sm:block dark:text-zinc-300">{{ $publish ? __('Will publish to the directory') : __('Private design') }} · {{ trans_choice(':count category|:count categories', count($rows)) }}</p>
+            <div class="min-w-0"><p class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Sample total') }}</p><p class="text-lg font-semibold tabular-nums text-accent-content">{{ $this->sheetPreview['subtotal'] ?? '—' }} <span class="ml-2 text-xs font-normal">{{ $this->sheetPreview ? __(':ready / :total categories', ['ready' => $this->sheetPreview['completed'], 'total' => $this->sheetPreview['count']]) : '' }}</span></p></div>
+            <p class="hidden text-sm text-zinc-600 2xl:block dark:text-zinc-300">{{ $publish ? __('Will publish to the directory') : __('Private design') }} · {{ trans_choice(':count category|:count categories', count($rows)) }}</p>
             <div class="flex flex-wrap gap-2"><flux:button href="#sample-preview" class="min-h-11 xl:hidden">{{ __('Try a score') }}</flux:button><flux:button variant="primary" type="submit" class="min-h-11">{{ __('Save design') }}</flux:button></div>
         </div>
     </form>
