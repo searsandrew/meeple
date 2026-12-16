@@ -107,20 +107,7 @@ new #[Title('Groups')] class extends Component {
         </div>
         <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             @forelse ($this->groups as $group)
-                <flux:card wire:key="group-{{ $group->id }}" class="flex min-w-0 flex-col gap-4 rounded-2xl!">
-                    <div class="flex items-start justify-between gap-3">
-                        <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"><flux:icon.user-group class="size-6" /></span>
-                        <flux:badge size="sm" :color="$group->owner_id === auth()->id() ? 'teal' : 'zinc'">{{ $group->owner_id === auth()->id() ? __('Owner') : __('Member') }}</flux:badge>
-                    </div>
-                    <div class="min-w-0 space-y-2">
-                        <flux:heading size="lg" level="3" class="break-words"><flux:link :href="route('groups.show', $group)" wire:navigate class="text-zinc-900! no-underline! hover:underline! dark:text-white!">{{ $group->name }}</flux:link></flux:heading>
-                        @if ($group->description)<flux:text class="line-clamp-3 break-words">{{ $group->description }}</flux:text>@endif
-                    </div>
-                    <div class="mt-auto space-y-4">
-                        <div class="space-y-1"><p class="text-sm font-medium">{{ trans_choice(':count member|:count members', $group->member_count + 1) }}</p><flux:text size="sm" class="break-words">{{ __('Hosted by :name', ['name' => $group->owner->name]) }}</flux:text></div>
-                        <flux:button :href="route('groups.show', $group)" wire:navigate icon-trailing="arrow-right" class="min-h-11 w-full">{{ __('View group') }}</flux:button>
-                    </div>
-                </flux:card>
+                <x-group-card :group="$group" wire:key="group-{{ $group->id }}" />
             @empty
                 <flux:card class="flex flex-col items-center gap-4 rounded-2xl! py-10! text-center md:col-span-2 xl:col-span-3">
                     <span class="rounded-2xl bg-amber-100 p-4 text-amber-900 dark:bg-amber-950 dark:text-amber-200"><flux:icon.user-group class="size-8" /></span>

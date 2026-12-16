@@ -65,6 +65,11 @@ class Group extends Model
         }
     }
 
+    public function coverUrl(): ?string
+    {
+        return $this->cover_path === null ? null : route('groups.cover', ['group' => $this, 'v' => substr(hash('sha256', $this->cover_path), 0, 12)]);
+    }
+
     public function getRouteKeyName(): string
     {
         return 'public_code';

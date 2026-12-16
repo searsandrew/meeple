@@ -87,8 +87,9 @@ new #[Title('Plan a game night')] class extends Component {
         <flux:text class="mt-2">{{ __('Plan one evening or a whole series for :group.', ['group' => $this->group->name]) }}</flux:text>
     </div>
 
+    <flux:callout color="teal"><flux:callout.text>{{ __('Repeating this game night copies the selected games and manual game names to every date. You can edit or remove games on each date before it starts.') }}</flux:callout.text></flux:callout>
     <form wire:submit="save" class="space-y-6">
-        <flux:card><x-game-night-fields :group-id="$this->groupId" /></flux:card>
+        <flux:card><x-game-night-fields :timezone="$form->timezone" :group-id="$this->groupId" /></flux:card>
         <flux:card class="space-y-5">
             <flux:heading size="lg" level="2">{{ __('Repeating schedule') }}</flux:heading>
             <flux:select wire:model.live="form.frequency" :label="__('Repeat')">

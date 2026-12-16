@@ -50,6 +50,20 @@ new #[Title('Scorecard design')] class extends Component {
     }
 
     #[Computed]
+    public function hiddenForMe(): bool
+    {
+        return $this->design->hiddenBy()->where('users.id', Auth::id())->exists();
+    }
+
+    public function toggleHidden(ManageScorecardDesigns $designs): void
+    {
+        $hidden = ! $this->hiddenForMe;
+        $designs->setHidden($this->design, Auth::user(), $hidden);
+        unset($this->hiddenForMe);
+        Flux::toast(variant: 'success', text: $hidden ? __('Design hidden for you. Restore it from Hidden designs.') : __('Design restored.'));
+    }
+
+    #[Computed]
     public function comments(): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         return $this->design->comments()->with('author:id,name')->latest('id')->paginate(15);
@@ -110,7 +124,7 @@ new #[Title('Scorecard design')] class extends Component {
 }; ?>
 
 <section class="flex min-w-0 flex-col gap-6">
-    <flux:link :href="route('scorecard-designs.index')" wire:navigate class="self-start">{{ __('← Scorecard directory') }}</flux:link>
+    <flux:link :href="route('scorecard-designs.game', ['gameKey' => $this->design->game_key, 'filter' => ! $this->design->published_at && ! $this->design->group_id ? 'mine' : 'published'])" wire:navigate class="self-start">{{ __('← Game variants') }}</flux:link>
     <div class="flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div class="min-w-0 flex-1 space-y-2"><p class="break-words text-xs font-semibold tracking-widest text-accent-content">{{ $this->design->game_name }}</p><flux:heading size="xl" level="1" class="break-words">{{ $this->design->name }}</flux:heading><flux:text class="break-words">{{ __('By :author', ['author' => $this->design->author?->name ?? __('Deleted account')]) }}</flux:text></div>
         <flux:badge :color="$this->design->published_at ? 'teal' : 'zinc'">{{ $this->design->published_at ? __('Published') : ($this->design->group_id ? __('Group design') : __('Private draft')) }}</flux:badge>
@@ -118,6 +132,7 @@ new #[Title('Scorecard design')] class extends Component {
     <div class="flex flex-wrap gap-2"><flux:badge size="sm" color="amber">{{ $this->design->ratings_count ? __(':average / 5 (:count ratings)', ['average' => number_format((float) $this->design->ratings_avg_rating, 1), 'count' => $this->design->ratings_count]) : __('No ratings yet') }}</flux:badge><flux:badge size="sm">{{ trans_choice(':count category|:count categories', count($this->rules)) }}</flux:badge><flux:link href="#design-comments" class="text-sm">{{ trans_choice(':count comment|:count comments', $this->comments->total()) }}</flux:link></div>
     <div class="grid items-start gap-6 lg:grid-cols-3">
         <aside class="space-y-4 lg:col-start-3 lg:row-start-1 lg:sticky lg:top-24" aria-label="{{ __('Use or customize this design') }}">
+            <flux:card class="space-y-3 rounded-2xl!">@if ($this->hiddenForMe)<flux:text role="status">{{ __('Hidden from your directory and new-sheet choices. Existing session sheets are still available.') }}</flux:text>@endif<flux:button wire:click="toggleHidden" :icon="$this->hiddenForMe ? 'eye' : 'eye-slash'" class="min-h-11 w-full">{{ $this->hiddenForMe ? __('Restore design') : __('Hide for me') }}</flux:button></flux:card>
             <div class="space-y-4 rounded-2xl bg-teal-900 p-5 text-white dark:bg-teal-950"><div><flux:heading level="2" size="lg" class="text-white!">{{ __('Bring it to the table') }}</flux:heading><p class="mt-2 text-sm text-teal-100">{{ __('Use these rules as they are, or make a private copy to customize.') }}</p></div><flux:button :href="route('game-nights.index')" wire:navigate class="min-h-11 w-full bg-amber-200! text-teal-950!">{{ __('Choose a game night') }}</flux:button><p class="text-xs text-teal-100">{{ __('After your game night starts, the host can choose this design by name in Digital scorecards.') }}</p></div>
             <flux:card class="space-y-3 rounded-2xl!"><flux:button wire:click="copyDesign" icon="document-duplicate" class="min-h-11 w-full">{{ __('Copy and customize') }}</flux:button><flux:text size="sm">{{ __('Your copy starts private. Changes to your copy leave the original and existing game sheets unchanged.') }}</flux:text>@can('update', $this->design)<flux:button :href="route('scorecard-designs.edit', $this->design)" wire:navigate icon="pencil-square" class="min-h-11 w-full">{{ __('Edit your design') }}</flux:button>@endcan</flux:card>
             @can('review', $this->design)

@@ -319,7 +319,7 @@ new #[Title('Game nights')] class extends Component {
                                                 $summary = $this->summaries[$night->id];
                                             @endphp
                                             <a href="{{ route('game-nights.show', $night) }}" wire:navigate wire:key="calendar-night-{{ $night->id }}" @class(['block rounded-lg border-l-2 p-2 text-xs transition hover:bg-teal-100 dark:hover:bg-teal-900', 'border-teal-600 bg-teal-50 dark:bg-teal-950' => !$night->canceled_at, 'border-coral bg-zinc-100 dark:bg-zinc-800' => $night->canceled_at])>
-                                                <p class="font-medium text-zinc-600 dark:text-zinc-300">{{ $night->starts_at->setTimezone($calendarTimezone)->format('g:i A') }}</p>
+                                                <p class="font-medium text-zinc-600 dark:text-zinc-300">{{ $night->starts_at->setTimezone($calendarTimezone)->format('g:i A T') }}</p>
                                                 <p class="mt-1 break-words font-semibold text-zinc-900 dark:text-white">{{ $night->title }}</p>
                                                 <p class="mt-1 truncate text-zinc-600 dark:text-zinc-400">{{ $night->group->name }}</p>
                                                 <p class="mt-2 font-medium text-accent-content">{{ $summary['availability'] }}</p>
@@ -368,7 +368,7 @@ new #[Title('Game nights')] class extends Component {
                         <div class="min-w-0 flex-1 space-y-2">
                             <p class="break-words text-xs font-medium text-accent-content">{{ $gameNight->group->name }}</p>
                             <flux:heading size="lg" level="3" class="break-words"><flux:link :href="route('game-nights.show', $gameNight)" wire:navigate class="text-zinc-900! no-underline! hover:underline! dark:text-white!">{{ $gameNight->title }}</flux:link></flux:heading>
-                            <p class="text-sm font-medium">{{ $localStart->format('D, M j, Y · g:i A') }}</p>
+                            <p class="text-sm font-medium">{{ $localStart->format('D, M j, Y · g:i A T') }}</p>
                             <p class="break-words text-sm text-zinc-600 dark:text-zinc-400">{{ $gameNight->location }}</p>
                             <p class="break-words text-xs text-zinc-500 dark:text-zinc-400">{{ __('Hosted by :name', ['name' => $gameNight->host->name]) }}</p>
                         </div>

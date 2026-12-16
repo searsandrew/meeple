@@ -97,7 +97,7 @@ new #[Title('My collection')] class extends Component {
                     <flux:text>{{ __('Connect your public BGG collection to bring your games here.') }}</flux:text>
                 @endif
                 @if ($this->user->bgg_collection_synced_at)
-                    <flux:text size="sm">{{ __('Last successful import: :time', ['time' => $this->user->bgg_collection_synced_at->utc()->format('M j, Y · g:i A').' UTC']) }}</flux:text>
+                    <flux:text size="sm">{{ __('Last successful import: :time', ['time' => $this->user->bgg_collection_synced_at->utc()->format('M j, Y · g:i A T')]) }}</flux:text>
                 @endif
             </div>
             @if (filled(config('services.bgg.token')))

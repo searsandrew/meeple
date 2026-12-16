@@ -116,7 +116,7 @@ new class extends Component {
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <flux:heading>{{ $comment->author?->name ?? __('Deleted account') }}</flux:heading>
-                        <flux:text size="sm">{{ $comment->created_at->setTimezone($this->gameNight->timezone)->format('M j, Y · g:i A') }} {{ $this->gameNight->timezone }}{{ $comment->edited_at ? ' · '.__('Edited') : '' }}</flux:text>
+                        <flux:text size="sm">{{ $comment->created_at->setTimezone($this->gameNight->timezone)->format('M j, Y · g:i A T') }} {{ $this->gameNight->timezone }}{{ $comment->edited_at ? ' · '.__('Edited') : '' }}</flux:text>
                     </div>
                     <div class="flex gap-2">
                         @can('update', $comment)

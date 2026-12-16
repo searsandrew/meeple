@@ -157,7 +157,7 @@ new class extends Component {
                 <div class="space-y-4">
                     @if ($this->invitation === null)<flux:text>{{ __('This night is open to your group. You can RSVP without a separate invitation.') }}</flux:text>@endif
                     @if ($this->invitation?->status === RsvpStatus::Offered)
-                        <flux:callout color="green"><flux:callout.heading>{{ __('A seat is being held for you') }}</flux:callout.heading><flux:callout.text>{{ __('Accept by :deadline or it passes to the next person.', ['deadline' => $this->invitation->offer_expires_at?->setTimezone($this->gameNight->timezone)->format('M j · g:i A').' '.$this->gameNight->timezone]) }}</flux:callout.text></flux:callout>
+                        <flux:callout color="green"><flux:callout.heading>{{ __('A seat is being held for you') }}</flux:callout.heading><flux:callout.text>{{ __('Accept by :deadline or it passes to the next person.', ['deadline' => $this->invitation->offer_expires_at?->setTimezone($this->gameNight->timezone)->format('M j · g:i A T').' '.$this->gameNight->timezone]) }}</flux:callout.text></flux:callout>
                         <flux:button variant="primary" class="w-full" wire:click="respond('accept')">{{ __('Accept seat') }}</flux:button>
                         <flux:button variant="ghost" class="w-full" wire:click="respond('decline')">{{ __('Decline seat') }}</flux:button>
                     @elseif ($this->invitation?->status === RsvpStatus::Going)

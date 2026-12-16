@@ -124,9 +124,19 @@ new class extends Component {
         unset($this->selectedGames);
     }
 
+    /** @return list<int> */
+    #[Computed]
+    public function lockedGameIds(): array
+    {
+        return $this->gameNightId === null ? [] : app(\App\Actions\ManagePlannedGames::class)->lockedGameIds(GameNight::query()->findOrFail($this->gameNightId));
+    }
+
     public function remove(int $gameId): void
     {
         $this->authorizeSelection();
+        if (in_array($gameId, $this->lockedGameIds, true)) {
+            throw ValidationException::withMessages(['value' => __('This game is already used by a score sheet or play record.')]);
+        }
         $this->value = array_values(array_filter($this->value, fn ($id) => (int) $id !== $gameId));
         unset($this->selectedGames);
     }
@@ -134,7 +144,7 @@ new class extends Component {
     private function authorizeSelection(): void
     {
         if ($this->gameNightId !== null) {
-            $this->authorize('update', GameNight::query()->findOrFail($this->gameNightId));
+            $this->authorize('editGames', GameNight::query()->findOrFail($this->gameNightId));
         } else {
             $this->authorize('create', [GameNight::class, Group::query()->findOrFail($this->groupId)]);
         }
@@ -160,18 +170,19 @@ new class extends Component {
         <flux:heading level="2">{{ __('Games on the table') }}</flux:heading>
         <flux:badge size="sm" color="teal">{{ count($value) }} / 20 {{ __('selected') }}</flux:badge>
     </div>
-    <flux:text size="sm">{{ __('Choose games now or decide later. You can change the games for individual dates after creating a schedule.') }}</flux:text>
+    <flux:text size="sm">{{ __('Choose games now or decide later. Repeating or duplicating a night copies these games by default. The host can change games for an individual date before it starts.') }}</flux:text>
     <section aria-label="{{ __('Selected games') }}" aria-live="polite" class="space-y-3 rounded-xl bg-teal-50 p-3 dark:bg-teal-950">
         @forelse ($this->selectedGames as $game)
             <div wire:key="selected-game-{{ $game->id }}" class="flex items-center gap-3">
                 <x-game-artwork :game="$game" compact class="w-14" />
-                <div class="min-w-0 flex-1"><p class="break-words text-sm font-semibold">{{ $game->name }}</p>@if ($game->year_published)<p class="text-xs text-zinc-600 dark:text-zinc-400">{{ $game->year_published }}</p>@endif</div>
-                <flux:button type="button" variant="ghost" icon="x-mark" wire:click="remove({{ $game->id }})" :aria-label="__('Remove :game', ['game' => $game->name])" class="min-h-11 min-w-11 shrink-0" />
+                <div class="min-w-0 flex-1"><p class="break-words text-sm font-semibold">{{ $game->name }}</p>@if (in_array($game->id, $this->lockedGameIds, true))<flux:badge size="sm">{{ __('Used in scoring · locked') }}</flux:badge>@endif @if ($game->year_published)<p class="text-xs text-zinc-600 dark:text-zinc-400">{{ $game->year_published }}</p>@endif</div>
+                <flux:button type="button" variant="ghost" icon="x-mark" wire:click="remove({{ $game->id }})" :disabled="in_array($game->id, $this->lockedGameIds, true)" :aria-label="__('Remove :game', ['game' => $game->name])" class="min-h-11 min-w-11 shrink-0" />
             </div>
         @empty
             <p class="text-sm text-teal-900 dark:text-teal-200">{{ __('No games selected yet. Browse your collection or search BGG below.') }}</p>
         @endforelse
     </section>
+    <flux:error name="value" />
     <div class="flex flex-wrap gap-2" role="group" aria-label="{{ __('Choose games from') }}">
         <flux:button type="button" class="min-h-11" x-on:click="source = 'collection'" x-bind:aria-pressed="source === 'collection'" x-bind:class="source === 'collection' ? 'bg-teal-50! text-teal-900! dark:bg-teal-950! dark:text-teal-200!' : ''">{{ __('From my collection') }}</flux:button>
         <flux:button type="button" class="min-h-11" x-on:click="source = 'bgg'" x-bind:aria-pressed="source === 'bgg'" x-bind:class="source === 'bgg' ? 'bg-teal-50! text-teal-900! dark:bg-teal-950! dark:text-teal-200!' : ''">{{ __('Search BGG') }}</flux:button>

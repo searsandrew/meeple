@@ -218,7 +218,7 @@ new #[Title('Meeple admin')] class extends Component {
     #[Computed]
     public function recentUsers(): \Illuminate\Database\Eloquent\Collection
     {
-        return User::query()->select(['id', 'name', 'player_code', 'created_at'])->whereNotNull('created_at')->where('created_at', '<=', now())
+        return User::query()->select(['id', 'name', 'player_code', 'avatar_revision', 'created_at'])->whereNotNull('created_at')->where('created_at', '<=', now())
             ->orderByDesc('created_at')->orderByDesc('id')->limit(5)->get();
     }
 
@@ -226,7 +226,7 @@ new #[Title('Meeple admin')] class extends Component {
     #[Computed]
     public function directory(): LengthAwarePaginator
     {
-        $query = User::query()->select(['id', 'name', 'email', 'player_code', 'created_at', 'email_verified_at', 'bgg_collection_status']);
+        $query = User::query()->select(['id', 'name', 'email', 'player_code', 'avatar_revision', 'created_at', 'email_verified_at', 'bgg_collection_status']);
         $search = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_substr(trim($this->directorySearch), 0, 100));
         if ($search !== '') {
             $query->where(function (Builder $query) use ($search): void {
@@ -321,7 +321,7 @@ new #[Title('Meeple admin')] class extends Component {
 
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-700">
         <nav class="flex flex-wrap gap-1" aria-label="{{ __('Support workspace') }}">
-            @foreach (['overview' => __('Overview'), 'directory' => __('User directory'), 'inbox' => __('Inbox'), 'users' => __('Recovery'), 'activity' => __('Activity')] as $view => $label)
+            @foreach (['overview' => __('Overview'), 'directory' => __('User directory'), 'inbox' => __('Inbox'), 'users' => __('Recovery'), 'game-nights' => __('Game nights'), 'activity' => __('Activity')] as $view => $label)
                 <flux:button wire:key="workspace-{{ $view }}" wire:click="$set('workspace', '{{ $view }}')" :variant="$workspace === $view ? 'primary' : 'ghost'" :aria-current="$workspace === $view ? 'page' : null">{{ $label }}</flux:button>
             @endforeach
         </nav>
@@ -355,7 +355,7 @@ new #[Title('Meeple admin')] class extends Component {
                 <flux:card class="space-y-5 rounded-2xl! lg:col-span-2">
                     <div class="flex flex-wrap items-center justify-between gap-3"><flux:heading size="lg">{{ __('Newest members') }}</flux:heading><flux:button wire:click="showDirectory" size="sm" variant="ghost" icon-trailing="arrow-right">{{ __('Browse all users') }}</flux:button></div>
                     @forelse ($this->recentUsers as $user)
-                        <div wire:key="recent-user-{{ $user->id }}" class="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-700"><div class="flex min-w-0 items-center gap-3"><flux:avatar :initials="$user->initials()" /><div class="min-w-0"><p class="truncate text-sm font-medium">{{ $user->name }}</p><p class="text-xs text-zinc-500">{{ __('Joined') }} {{ $user->created_at->diffForHumans() }}</p></div></div><flux:button wire:click="selectUser({{ $user->id }})" size="sm" :aria-label="__('View :name', ['name' => $user->name])">{{ __('View user') }}</flux:button></div>
+                        <div wire:key="recent-user-{{ $user->id }}" class="flex items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-700"><div class="flex min-w-0 items-center gap-3"><x-player-avatar :user="$user" /><div class="min-w-0"><p class="truncate text-sm font-medium">{{ $user->name }}</p><p class="text-xs text-zinc-500">{{ __('Joined') }} {{ $user->created_at->diffForHumans() }}</p></div></div><flux:button wire:click="selectUser({{ $user->id }})" size="sm" :aria-label="__('View :name', ['name' => $user->name])">{{ __('View user') }}</flux:button></div>
                     @empty
                         <flux:text>{{ __('New accounts will appear here.') }}</flux:text>
                     @endforelse
@@ -387,7 +387,7 @@ new #[Title('Meeple admin')] class extends Component {
                         <flux:table.rows>
                             @foreach ($this->directory as $user)
                                 <flux:table.row wire:key="directory-user-{{ $user->id }}">
-                                    <flux:table.cell><div class="flex items-center gap-3"><flux:avatar size="sm" :initials="$user->initials()" /><div><p class="font-medium text-zinc-900 dark:text-white">{{ $user->name }}</p><p class="mt-1 font-mono text-xs text-zinc-500">{{ $user->player_code }}</p></div></div></flux:table.cell>
+                                    <flux:table.cell><div class="flex items-center gap-3"><x-player-avatar :user="$user" size="sm" /><div><p class="font-medium text-zinc-900 dark:text-white">{{ $user->name }}</p><p class="mt-1 font-mono text-xs text-zinc-500">{{ $user->player_code }}</p></div></div></flux:table.cell>
                                     <flux:table.cell>{{ $user->email }}</flux:table.cell>
                                     <flux:table.cell>{{ $user->created_at?->format('M j, Y') ?? __('Not recorded') }}</flux:table.cell>
                                     <flux:table.cell><flux:badge size="sm" :color="$user->hasVerifiedEmail() ? 'teal' : 'amber'">{{ $user->hasVerifiedEmail() ? __('Verified') : __('Not verified') }}</flux:badge></flux:table.cell>
@@ -429,7 +429,7 @@ new #[Title('Meeple admin')] class extends Component {
                         <div class="space-y-4 border-b border-zinc-100 p-5 sm:p-6 dark:border-zinc-700">
                             <div class="flex flex-wrap items-center gap-2"><flux:badge size="sm" :color="match ($request->status) { SupportRequestStatus::New => 'amber', SupportRequestStatus::Resolved => 'teal', default => 'zinc' }">{{ $request->status->label() }}</flux:badge><span class="text-xs text-zinc-500">{{ __('Request') }} #{{ $request->id }}</span></div>
                             <flux:heading level="2" class="break-words text-xl! leading-snug!">{{ $request->subject }}</flux:heading>
-                            <div class="flex items-center gap-3"><flux:avatar :initials="$request->user?->initials() ?? '?'" class="bg-teal-100! text-teal-900! dark:bg-teal-900! dark:text-teal-100!" /><div><p class="text-sm font-medium">{{ $request->user?->name ?? __('Deleted account') }}</p><p class="text-xs text-zinc-500">{{ $request->created_at->format('M j, Y · g:i A') }}</p></div></div>
+                            <div class="flex items-center gap-3"><x-player-avatar :user="$request->user" /><div><p class="text-sm font-medium">{{ $request->user?->name ?? __('Deleted account') }}</p><p class="text-xs text-zinc-500">{{ $request->created_at->utc()->format('M j, Y · g:i A T') }}</p></div></div>
                         </div>
                         <div class="space-y-5 p-5 sm:p-6">
                             <p class="whitespace-pre-wrap break-words text-sm leading-7 text-zinc-700 dark:text-zinc-200">{{ $request->message }}</p>
@@ -461,7 +461,7 @@ new #[Title('Meeple admin')] class extends Component {
                 <form wire:submit="search" class="space-y-3"><flux:input wire:model="searchTerm" :label="__('Find a user')" icon="magnifying-glass" placeholder="Name, email, or player code" minlength="3" maxlength="100" /><flux:button type="submit" class="w-full">{{ __('Find user') }}</flux:button></form>
                 <div class="flex items-center justify-between"><p class="text-xs font-semibold uppercase tracking-wider text-zinc-500">{{ $searchQuery === '' ? __('Imports to check') : __('Search results') }}</p>@if ($searchQuery !== '')<flux:button size="sm" variant="ghost" wire:click="clearSearch">{{ __('Clear') }}</flux:button>@endif</div>
                 @forelse ($this->users as $user)
-                    <button type="button" wire:key="user-{{ $user->id }}" wire:click="selectUser({{ $user->id }})" class="flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition {{ $selectedUserId === $user->id ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50' : 'border-zinc-200 bg-white hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900' }}"><flux:avatar :initials="$user->initials()" /><span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ $user->name }}</span><span class="block truncate text-xs text-zinc-500">{{ $user->email }}</span><span class="mt-1 inline-block text-xs font-medium {{ $user->bgg_collection_status === BggCollectionStatus::Failed ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300' }}">{{ $user->bgg_collection_status->value }}</span></span></button>
+                    <button type="button" wire:key="user-{{ $user->id }}" wire:click="selectUser({{ $user->id }})" class="flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition {{ $selectedUserId === $user->id ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50' : 'border-zinc-200 bg-white hover:border-teal-300 dark:border-zinc-700 dark:bg-zinc-900' }}"><x-player-avatar :user="$user" /><span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ $user->name }}</span><span class="block truncate text-xs text-zinc-500">{{ $user->email }}</span><span class="mt-1 inline-block text-xs font-medium {{ $user->bgg_collection_status === BggCollectionStatus::Failed ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300' }}">{{ $user->bgg_collection_status->value }}</span></span></button>
                 @empty
                     <div class="rounded-2xl bg-white p-6 text-center dark:bg-zinc-900"><flux:icon.check-circle class="mx-auto mb-3 size-7 text-teal-600" /><flux:text>{{ $searchQuery === '' ? __('No imports need attention right now.') : __('No users found.') }}</flux:text></div>
                 @endforelse
@@ -470,10 +470,10 @@ new #[Title('Meeple admin')] class extends Component {
             <div class="min-w-0 lg:col-span-3">
                 @if ($user = $this->selectedUser)
                     <flux:card class="overflow-hidden rounded-2xl! p-0!">
-                        <div class="flex items-center gap-4 border-b border-zinc-100 p-6 dark:border-zinc-700"><flux:avatar size="lg" :initials="$user->initials()" /><div class="min-w-0"><flux:heading size="lg">{{ $user->name }}</flux:heading><p class="break-all text-sm text-zinc-500">{{ $user->email }}</p><span class="text-xs font-mono text-teal-700 dark:text-teal-300">{{ $user->player_code }}</span></div></div>
+                        <div class="flex items-center gap-4 border-b border-zinc-100 p-6 dark:border-zinc-700"><x-player-avatar :user="$user" size="lg" /><div class="min-w-0"><flux:heading size="lg">{{ $user->name }}</flux:heading><p class="break-all text-sm text-zinc-500">{{ $user->email }}</p><span class="text-xs font-mono text-teal-700 dark:text-teal-300">{{ $user->player_code }}</span></div></div>
                         <div class="space-y-6 p-5 sm:p-6">
                             <div class="flex flex-wrap gap-2"><flux:badge size="sm" :color="$user->hasVerifiedEmail() ? 'teal' : 'amber'">{{ $user->hasVerifiedEmail() ? __('Email verified') : __('Email not verified') }}</flux:badge><flux:badge size="sm" :color="match ($user->bgg_collection_status) { BggCollectionStatus::Ready => 'teal', BggCollectionStatus::Failed => 'red', BggCollectionStatus::NotImported => 'zinc', default => 'amber' }">{{ __('Collection import:') }} {{ $user->bgg_collection_status->value }}</flux:badge></div>
-                            <dl class="grid gap-5 sm:grid-cols-2"><div><dt class="text-xs text-zinc-500">{{ __('BGG username') }}</dt><dd class="mt-1 break-words text-sm font-medium">{{ $user->bgg_username ?? __('Not set') }}</dd></div><div><dt class="text-xs text-zinc-500">{{ __('Last successful import') }}</dt><dd class="mt-1 text-sm font-medium">{{ $user->bgg_collection_synced_at?->diffForHumans() ?? __('Never') }}</dd></div><div class="sm:col-span-2"><dt class="text-xs text-zinc-500">{{ __('Import requested') }}</dt><dd class="mt-1 text-sm font-medium">{{ $user->bgg_collection_requested_at?->format('M j, Y · g:i A') ?? __('Never') }}</dd></div></dl>
+                            <dl class="grid gap-5 sm:grid-cols-2"><div><dt class="text-xs text-zinc-500">{{ __('BGG username') }}</dt><dd class="mt-1 break-words text-sm font-medium">{{ $user->bgg_username ?? __('Not set') }}</dd></div><div><dt class="text-xs text-zinc-500">{{ __('Last successful import') }}</dt><dd class="mt-1 text-sm font-medium">{{ $user->bgg_collection_synced_at?->diffForHumans() ?? __('Never') }}</dd></div><div class="sm:col-span-2"><dt class="text-xs text-zinc-500">{{ __('Import requested') }}</dt><dd class="mt-1 text-sm font-medium">{{ $user->bgg_collection_requested_at?->utc()->format('M j, Y · g:i A T') ?? __('Never') }}</dd></div></dl>
                             @if ($user->bgg_collection_error)<flux:callout variant="warning" icon="exclamation-triangle">{{ $user->bgg_collection_error }}</flux:callout>@endif
                             <div class="rounded-2xl border border-teal-100 bg-teal-50/70 p-4 dark:border-teal-900 dark:bg-teal-950/40"><flux:heading>{{ __('Keep their collection. Clear the roadblock.') }}</flux:heading><flux:text class="mt-2" size="sm">{{ __('Reset clears an unfinished import and invalidates its old jobs. Retry starts a fresh import. Saved games stay in place until an import succeeds.') }}</flux:text></div>
                             <flux:textarea wire:model="recoveryReason" :label="__('Why are you making this change?')" rows="2" maxlength="500" placeholder="For example: import stalled after a worker restart." />
@@ -487,12 +487,14 @@ new #[Title('Meeple admin')] class extends Component {
                 @endif
             </div>
         </div>
+    @elseif ($workspace === 'game-nights')
+        <livewire:admin-game-nights />
     @elseif ($workspace === 'activity')
         <div class="space-y-5">
             <div><flux:heading size="lg">{{ __('Admin audit history') }}</flux:heading><flux:text class="mt-1">{{ __('Who changed what, and why. Internal notes stay here.') }}</flux:text></div>
             <flux:card class="rounded-2xl! p-0!">
                 @forelse ($this->auditLogs as $log)
-                    <div wire:key="activity-{{ $log->id }}" class="flex gap-4 border-b border-zinc-100 p-5 last:border-0 sm:p-6 dark:border-zinc-700"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"><flux:icon :name="str_starts_with($log->action, 'import_') ? 'arrow-path' : 'document-text'" class="size-5" /></span><div class="min-w-0 flex-1 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><flux:heading>{{ $log->label() }}</flux:heading><span class="text-xs text-zinc-500">{{ $log->created_at->diffForHumans() }}</span></div><p class="text-sm text-zinc-500">{{ $log->actor?->name ?? __('Artisan / deleted admin') }} <span aria-hidden="true">→</span> {{ $log->user?->name ?? __('Deleted account') }}@if ($log->support_request_id) · {{ __('Request') }} #{{ $log->support_request_id }}@endif</p><p class="break-words rounded-xl bg-canvas px-3 py-2 text-sm leading-relaxed dark:bg-zinc-800">{{ $log->reason }}</p>@if ($log->details)<details class="text-xs text-zinc-500"><summary class="cursor-pointer">{{ __('Change details') }}</summary><pre class="mt-2 overflow-x-auto whitespace-pre-wrap break-all">{{ json_encode($log->details, JSON_PRETTY_PRINT) }}</pre></details>@endif</div></div>
+                    <div wire:key="activity-{{ $log->id }}" class="flex gap-4 border-b border-zinc-100 p-5 last:border-0 sm:p-6 dark:border-zinc-700"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"><flux:icon :name="str_starts_with($log->action, 'import_') ? 'arrow-path' : 'document-text'" class="size-5" /></span><div class="min-w-0 flex-1 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><flux:heading>{{ $log->label() }} @if (isset($log->details['game_night_id']))<span class="block text-xs font-normal">{{ __('Game night: :title (#:id)', ['title' => $log->details['title'], 'id' => $log->details['game_night_id']]) }}</span>@endif</flux:heading><span class="text-xs text-zinc-500">{{ $log->created_at->diffForHumans() }}</span></div><p class="text-sm text-zinc-500">{{ $log->actor?->name ?? __('Artisan / deleted admin') }} <span aria-hidden="true">→</span> {{ $log->user?->name ?? __('Deleted account') }}@if ($log->support_request_id) · {{ __('Request') }} #{{ $log->support_request_id }}@endif</p><p class="break-words rounded-xl bg-canvas px-3 py-2 text-sm leading-relaxed dark:bg-zinc-800">{{ $log->reason }}</p>@if ($log->details)<details class="text-xs text-zinc-500"><summary class="cursor-pointer">{{ __('Change details') }}</summary><pre class="mt-2 overflow-x-auto whitespace-pre-wrap break-all">{{ json_encode($log->details, JSON_PRETTY_PRINT) }}</pre></details>@endif</div></div>
                 @empty
                     <div class="p-12 text-center"><flux:icon.clock class="mx-auto mb-4 size-8 text-teal-600" /><flux:heading>{{ __('A fresh start.') }}</flux:heading><flux:text class="mt-2">{{ __('Status changes and recovery actions will appear here.') }}</flux:text></div>
                 @endforelse

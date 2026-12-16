@@ -11,12 +11,12 @@ class ScorecardPolicy
 {
     public function view(User $user, Scorecard $scorecard): Response
     {
-        return Gate::forUser($user)->inspect('view', $scorecard->gameNight);
+        return $scorecard->gameNight === null ? Response::denyAsNotFound() : Gate::forUser($user)->inspect('view', $scorecard->gameNight);
     }
 
     public function manage(User $user, Scorecard $scorecard): Response
     {
-        return Gate::forUser($user)->inspect('logPlays', $scorecard->gameNight);
+        return $scorecard->gameNight === null ? Response::denyAsNotFound() : Gate::forUser($user)->inspect('logPlays', $scorecard->gameNight);
     }
 
     public function enterScores(User $user, Scorecard $scorecard): Response

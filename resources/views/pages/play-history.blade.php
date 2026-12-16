@@ -16,7 +16,7 @@ new #[Title('My plays')] class extends Component {
     #[Computed]
     public function plays(): LengthAwarePaginator
     {
-        return GamePlay::query()->whereHas('participants', fn ($query) => $query->where('user_id', Auth::id()))
+        return GamePlay::query()->whereHas('gameNight')->whereHas('participants', fn ($query) => $query->where('user_id', Auth::id()))
             ->with(['gameNight.group', 'participants' => fn ($query) => $query->where('user_id', Auth::id())])
             ->orderByDesc('played_at')->orderByDesc('id')->paginate(20);
     }
@@ -30,7 +30,7 @@ new #[Title('My plays')] class extends Component {
     @forelse ($this->plays as $play)
         <flux:card wire:key="personal-play-{{ $play->id }}" class="space-y-3">
             <flux:heading level="2" class="break-words">{{ $play->game_name }}</flux:heading>
-            <flux:text>{{ $play->played_at->setTimezone($play->gameNight->timezone)->format('M j, Y · g:i A') }} · {{ $play->gameNight->timezone }}</flux:text>
+            <flux:text>{{ $play->played_at->setTimezone($play->gameNight->timezone)->format('M j, Y · g:i A T') }} · {{ $play->gameNight->timezone }}</flux:text>
             <flux:badge>{{ $play->outcome->label() }}</flux:badge>
             @foreach ($play->participants as $participant)
                 <div wire:key="personal-result-{{ $participant->id }}" class="flex flex-wrap items-center gap-3">

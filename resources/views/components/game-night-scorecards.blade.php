@@ -41,6 +41,7 @@ new class extends Component {
         $search = mb_substr(trim($this->designSearch), 0, 150);
 
         return ScorecardTemplate::query()->availableTo(Auth::user(), $this->gameNight->group_id)
+            ->whereDoesntHave('hiddenBy', fn ($query) => $query->where('users.id', Auth::id()))
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->where('game_name', 'like', '%'.$search.'%')->orWhere('name', 'like', '%'.$search.'%')))
             ->orderBy('game_name')->orderBy('name')->orderBy('id')->limit(50)->get(['id', 'name', 'game_name', 'published_at']);
     }

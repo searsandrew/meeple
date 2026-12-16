@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\Game;
 use App\Models\ScorecardComment;
 use App\Models\ScorecardTemplate;
 use App\Models\User;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ManageScorecardDesigns
@@ -16,15 +18,21 @@ class ManageScorecardDesigns
     public function __construct(private ScorecardLayouts $layouts) {}
 
     /** @param array<string, mixed> $definition */
-    public function save(User $author, array $definition, string $description, bool $publish, ?ScorecardTemplate $template = null, ?int $revision = null): ScorecardTemplate
+    public function save(User $author, array $definition, string $description, bool $publish, ?ScorecardTemplate $template = null, ?int $revision = null, ?int $gameId = null): ScorecardTemplate
     {
-        return DB::transaction(function () use ($author, $definition, $description, $publish, $template, $revision): ScorecardTemplate {
+        return DB::transaction(function () use ($author, $definition, $description, $publish, $template, $revision, $gameId): ScorecardTemplate {
             if ($template !== null) {
                 $template = ScorecardTemplate::query()->lockForUpdate()->findOrFail($template->id);
                 Gate::forUser($author)->authorize('update', $template);
                 if ($revision !== $template->revision) {
                     throw ValidationException::withMessages(['design' => __('This design changed. Reload it before saving your changes.')]);
                 }
+            }
+            $game = $gameId === null ? null : Game::query()->availableTo($author)->findOrFail($gameId);
+            if ($game !== null) {
+                $definition['gameName'] = $game->name;
+            } elseif (is_string($definition['gameName'] ?? null)) {
+                $definition['gameName'] = Str::squish($definition['gameName']);
             }
             $definition = $this->layouts->validate($definition);
             Validator::make(['description' => $description], ['description' => ['nullable', 'string', 'max:3000']])->validate();
@@ -33,6 +41,7 @@ class ManageScorecardDesigns
             $template->fill(['name' => $definition['name'], 'definition' => $definition, 'description' => trim($description)]);
             $template->author()->associate($author);
             $template->game_name = $definition['gameName'];
+            $template->game_id = $game?->id;
             $template->published_at = $publish ? ($template->published_at ?? now()) : null;
             $template->revision = $template->exists ? $template->revision + 1 : 1;
             $template->save();
@@ -53,12 +62,23 @@ class ManageScorecardDesigns
             $copy->definition = $definition;
             $copy->author()->associate($author);
             $copy->game_name = $source->game_name;
+            $copy->game_id = $source->game_id !== null && Game::query()->availableTo($author)->whereKey($source->game_id)->exists() ? $source->game_id : null;
             $copy->source_id = $source->id;
             $copy->revision = 1;
             $copy->save();
 
             return $copy;
         }, 5);
+    }
+
+    public function setHidden(ScorecardTemplate $template, User $user, bool $hidden): void
+    {
+        Gate::forUser($user)->authorize('view', $template->fresh());
+        if ($hidden) {
+            $template->hiddenBy()->syncWithoutDetaching([$user->id]);
+        } else {
+            $template->hiddenBy()->detach($user->id);
+        }
     }
 
     public function rate(ScorecardTemplate $template, User $user, int|string $rating): void
