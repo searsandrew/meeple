@@ -67,9 +67,9 @@ Run migrations when deploying this version. To grant an existing verified accoun
 php artisan support:admin you@example.com
 ```
 
-Use `--revoke` to remove access. Grants and revocations are audited; access cannot be granted through registration or profile updates. After granting access, the account menu includes **Support admin**.
+Use `--revoke` to remove access. Grants and revocations are audited; access cannot be granted through registration or profile updates. After granting access, the account menu includes **Admin**.
 
-The admin page provides a private inbox with New / Resolved / Dismissed states, user lookup, and collection import recovery. A reset invalidates unfinished import jobs and preserves saved games. A retry queues a fresh import using the existing BGG integration; a running queue worker and configured BGG credentials are required. Reasons are required for recovery and status changes, and are stored in the admin-only audit history. Requests are stored in the app; this version does not send support email notifications or provide in-app replies.
+The admin page opens with an overview of users, verification, recent signups (rolling 7 and 30 days), groups, and future noncanceled game nights. Its user directory provides paginated account details, search, verification and import filters, and links to recovery tools. The private inbox retains New / Resolved / Dismissed states and collection import recovery. A reset invalidates unfinished import jobs and preserves saved games. A retry queues a fresh import using the existing BGG integration; a running queue worker and configured BGG credentials are required. Reasons are required for recovery and status changes, and are stored in the admin-only audit history. Requests are stored in the app; this version does not send support email notifications or provide in-app replies.
 
 For a local walkthrough with sample requests, import states, and audit entries:
 
@@ -78,6 +78,8 @@ php artisan db:seed --class=SupportDemoSeeder
 ```
 
 The demo uses four non-admin accounts at `@support-demo.test`, adds five requests and saved sample games, and never queues work or sends email during seeding. It refuses production environments and can be rerun without duplicating records or undoing changes you made while exploring. Start with Maya Chen's stuck-import request: open her recovery tools, reset the import with an internal reason, then mark her request resolved and check Activity. Demo BGG usernames are fictional; retries still use the real configured BGG integration.
+
+Active-user counts use rolling 24-hour, 7-day, and 30-day windows based on each account's last successful signed-in HTML page visit. Automatic polling, background jobs, assets, and failed or redirected requests do not count. The timestamp updates at most once every five minutes without changing the account's profile modification time. It is excluded from user serialization and cannot be set through profile or registration payloads. Tracking begins when this version is deployed; older accounts start with no recorded activity. Run the included migration before serving the updated application.
 
 ## Releases and hosting
 

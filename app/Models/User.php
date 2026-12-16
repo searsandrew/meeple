@@ -36,6 +36,7 @@ use LogicException;
  * @property string|null $avatar_upload_path
  * @property bool $share_email_with_friends
  * @property string $player_code
+ * @property CarbonImmutable|null $last_active_at
  * @property bool $is_admin
  * @property int $id
  * @property string $name
@@ -50,7 +51,7 @@ use LogicException;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'bgg_import_token', 'avatar_identifier', 'avatar_upload_path'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'last_active_at', 'bgg_import_token', 'avatar_identifier', 'avatar_upload_path'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @var array<string, mixed> */
@@ -122,6 +123,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return [
             'email_verified_at' => 'datetime',
             'is_admin' => 'boolean',
+            'last_active_at' => 'immutable_datetime',
             'avatar_source' => AvatarSource::class,
             'share_email_with_friends' => 'boolean',
             'onboarding_step' => 'integer',
