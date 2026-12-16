@@ -169,6 +169,9 @@ class GameNightSchedule
      */
     private function saveEvent(GameNight $event, array $attributes, ?array $gameIds = null): bool
     {
+        if ($gameIds !== null) {
+            app(ManagePlannedGames::class)->assertRetained($event, $gameIds, (string) ($attributes['games'] ?? $event->games));
+        }
         $event->fill($attributes);
         $changed = $event->isDirty(['title', 'description', 'location', 'games', 'capacity', 'starts_at', 'ends_at', 'timezone', 'canceled_at', 'open_to_group']);
         if ($gameIds !== null) {

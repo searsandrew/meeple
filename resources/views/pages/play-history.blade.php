@@ -16,7 +16,7 @@ new #[Title('My plays')] class extends Component {
     #[Computed]
     public function plays(): LengthAwarePaginator
     {
-        return GamePlay::query()->whereHas('participants', fn ($query) => $query->where('user_id', Auth::id()))
+        return GamePlay::query()->whereHas('gameNight')->whereHas('participants', fn ($query) => $query->where('user_id', Auth::id()))
             ->with(['gameNight.group', 'participants' => fn ($query) => $query->where('user_id', Auth::id())])
             ->orderByDesc('played_at')->orderByDesc('id')->paginate(20);
     }

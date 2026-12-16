@@ -321,7 +321,7 @@ new #[Title('Meeple admin')] class extends Component {
 
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3 dark:border-zinc-700">
         <nav class="flex flex-wrap gap-1" aria-label="{{ __('Support workspace') }}">
-            @foreach (['overview' => __('Overview'), 'directory' => __('User directory'), 'inbox' => __('Inbox'), 'users' => __('Recovery'), 'activity' => __('Activity')] as $view => $label)
+            @foreach (['overview' => __('Overview'), 'directory' => __('User directory'), 'inbox' => __('Inbox'), 'users' => __('Recovery'), 'game-nights' => __('Game nights'), 'activity' => __('Activity')] as $view => $label)
                 <flux:button wire:key="workspace-{{ $view }}" wire:click="$set('workspace', '{{ $view }}')" :variant="$workspace === $view ? 'primary' : 'ghost'" :aria-current="$workspace === $view ? 'page' : null">{{ $label }}</flux:button>
             @endforeach
         </nav>
@@ -487,12 +487,14 @@ new #[Title('Meeple admin')] class extends Component {
                 @endif
             </div>
         </div>
+    @elseif ($workspace === 'game-nights')
+        <livewire:admin-game-nights />
     @elseif ($workspace === 'activity')
         <div class="space-y-5">
             <div><flux:heading size="lg">{{ __('Admin audit history') }}</flux:heading><flux:text class="mt-1">{{ __('Who changed what, and why. Internal notes stay here.') }}</flux:text></div>
             <flux:card class="rounded-2xl! p-0!">
                 @forelse ($this->auditLogs as $log)
-                    <div wire:key="activity-{{ $log->id }}" class="flex gap-4 border-b border-zinc-100 p-5 last:border-0 sm:p-6 dark:border-zinc-700"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"><flux:icon :name="str_starts_with($log->action, 'import_') ? 'arrow-path' : 'document-text'" class="size-5" /></span><div class="min-w-0 flex-1 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><flux:heading>{{ $log->label() }}</flux:heading><span class="text-xs text-zinc-500">{{ $log->created_at->diffForHumans() }}</span></div><p class="text-sm text-zinc-500">{{ $log->actor?->name ?? __('Artisan / deleted admin') }} <span aria-hidden="true">→</span> {{ $log->user?->name ?? __('Deleted account') }}@if ($log->support_request_id) · {{ __('Request') }} #{{ $log->support_request_id }}@endif</p><p class="break-words rounded-xl bg-canvas px-3 py-2 text-sm leading-relaxed dark:bg-zinc-800">{{ $log->reason }}</p>@if ($log->details)<details class="text-xs text-zinc-500"><summary class="cursor-pointer">{{ __('Change details') }}</summary><pre class="mt-2 overflow-x-auto whitespace-pre-wrap break-all">{{ json_encode($log->details, JSON_PRETTY_PRINT) }}</pre></details>@endif</div></div>
+                    <div wire:key="activity-{{ $log->id }}" class="flex gap-4 border-b border-zinc-100 p-5 last:border-0 sm:p-6 dark:border-zinc-700"><span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"><flux:icon :name="str_starts_with($log->action, 'import_') ? 'arrow-path' : 'document-text'" class="size-5" /></span><div class="min-w-0 flex-1 space-y-2"><div class="flex flex-wrap items-center justify-between gap-2"><flux:heading>{{ $log->label() }} @if (isset($log->details['game_night_id']))<span class="block text-xs font-normal">{{ __('Game night: :title (#:id)', ['title' => $log->details['title'], 'id' => $log->details['game_night_id']]) }}</span>@endif</flux:heading><span class="text-xs text-zinc-500">{{ $log->created_at->diffForHumans() }}</span></div><p class="text-sm text-zinc-500">{{ $log->actor?->name ?? __('Artisan / deleted admin') }} <span aria-hidden="true">→</span> {{ $log->user?->name ?? __('Deleted account') }}@if ($log->support_request_id) · {{ __('Request') }} #{{ $log->support_request_id }}@endif</p><p class="break-words rounded-xl bg-canvas px-3 py-2 text-sm leading-relaxed dark:bg-zinc-800">{{ $log->reason }}</p>@if ($log->details)<details class="text-xs text-zinc-500"><summary class="cursor-pointer">{{ __('Change details') }}</summary><pre class="mt-2 overflow-x-auto whitespace-pre-wrap break-all">{{ json_encode($log->details, JSON_PRETTY_PRINT) }}</pre></details>@endif</div></div>
                 @empty
                     <div class="p-12 text-center"><flux:icon.clock class="mx-auto mb-4 size-8 text-teal-600" /><flux:heading>{{ __('A fresh start.') }}</flux:heading><flux:text class="mt-2">{{ __('Status changes and recovery actions will appear here.') }}</flux:text></div>
                 @endforelse

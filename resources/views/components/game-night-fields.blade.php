@@ -4,7 +4,7 @@
     <flux:input wire:model="form.title" :label="__('Game night title')" placeholder="{{ __('Third Saturday games') }}" maxlength="150" required />
     <flux:textarea wire:model="form.description" :label="__('Description (optional)')" rows="3" maxlength="5000" />
     <flux:input wire:model="form.location" :label="__('Location')" maxlength="255" required />
-    <livewire:game-picker wire:model="form.gameIds" :group-id="$groupId" :game-night-id="$gameNightId" />
+    <livewire:game-picker wire:model.live="form.gameIds" :group-id="$groupId" :game-night-id="$gameNightId" />
     <flux:error name="form.gameIds" />
     <flux:error name="form.gameIds.*" />
     <flux:textarea wire:model="form.games" :label="__('Other games / manual entry (optional)')" :description="__('Enter up to 20 games, one per line (255 characters each). Saving the event also adds these names to your owned library. You can decide later.')" rows="3" maxlength="2000" />

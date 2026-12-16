@@ -40,7 +40,7 @@ class GameNightReminderDue extends Notification implements ShouldQueue
         }
         $event = $reminder->gameNight;
 
-        return $event->canceled_at === null && $event->starts_at->gt(now()) && $event->starts_at->lte(now()->addHours(24))
+        return $event !== null && $event->canceled_at === null && $event->starts_at->gt(now()) && $event->starts_at->lte(now()->addHours(24))
             && $event->starts_at->eq($reminder->starts_at) && Gate::forUser($notifiable)->allows('view', $event)
             && ($event->host_id === $notifiable->id || $event->invitations()->whereBelongsTo($notifiable)->where('status', RsvpStatus::Going)->exists());
     }

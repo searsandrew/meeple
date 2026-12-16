@@ -12,8 +12,8 @@ class SendGameNightReminders
     public function send(GameNight $gameNight): void
     {
         DB::transaction(function () use ($gameNight): void {
-            $event = GameNight::query()->with(['host', 'group.memberships', 'invitations.user'])->lockForUpdate()->findOrFail($gameNight->id);
-            if ($event->canceled_at !== null || $event->starts_at->lte(now()) || $event->starts_at->gt(now()->addHours(24))) {
+            $event = GameNight::query()->with(['host', 'group.memberships', 'invitations.user'])->lockForUpdate()->find($gameNight->id);
+            if ($event === null || $event->canceled_at !== null || $event->starts_at->lte(now()) || $event->starts_at->gt(now()->addHours(24))) {
                 return;
             }
             $eligibleIds = $event->group->memberships->whereNotNull('accepted_at')->pluck('user_id')->push($event->group->owner_id)->all();

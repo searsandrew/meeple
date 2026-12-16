@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 new #[Title('Game night')] class extends Component {
@@ -41,6 +42,12 @@ new #[Title('Game night')] class extends Component {
         return $gameNight->series_id
             ? GameNight::query()->where('series_id', $gameNight->series_id)->orderBy('scheduled_date')->get()
             : new Collection;
+    }
+
+    #[On('planned-games-updated')]
+    public function refreshGames(): void
+    {
+        unset($this->gameNight);
     }
 
     public function cancel(GameNightSchedule $schedule): void
@@ -95,13 +102,7 @@ new #[Title('Game night')] class extends Component {
                     <flux:link :href="route('groups.show', $this->gameNight->group)" wire:navigate class="hidden! sm:inline!">{{ $this->gameNight->group->name }}</flux:link>
                 </div>
             </div>
-            @if ($this->gameNight->games || $this->gameNight->selectedGames->isNotEmpty())
-                <flux:separator class="hidden! sm:block!" />
-                <div class="hidden space-y-2 sm:block"><flux:heading level="2">{{ __('On the table') }}</flux:heading>
-                    <div class="flex flex-wrap gap-2">@foreach ($this->gameNight->selectedGames as $game)<flux:badge class="max-w-full whitespace-normal! break-words" wire:key="planned-game-{{ $game->id }}">{{ $game->name }}</flux:badge>@endforeach</div>
-                    @if ($this->gameNight->games)<flux:text class="whitespace-pre-line break-words">{{ $this->gameNight->games }}</flux:text>@endif
-                </div>
-            @endif
+            <livewire:game-night-games :game-night="$this->gameNight" />
         </flux:card>
         <aside class="min-w-0 lg:col-start-3 lg:row-start-1 lg:row-span-3" aria-label="{{ __('Your RSVP and attendees') }}">
             <div class="lg:sticky lg:top-6"><livewire:game-night-attendance :game-night="$this->gameNight" panel="rsvp" :key="'attendance-'.$this->gameNightId" /></div>

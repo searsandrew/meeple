@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 /**
@@ -29,6 +30,8 @@ class GameNight extends Model
     /** @use HasFactory<GameNightFactory> */
     use HasFactory;
 
+    use SoftDeletes;
+
     protected static function booted(): void
     {
         static::creating(function (GameNight $gameNight): void {
@@ -40,6 +43,7 @@ class GameNight extends Model
     protected function casts(): array
     {
         return [
+            'games_editing_unlocked' => 'boolean',
             'starts_at' => 'immutable_datetime',
             'ends_at' => 'immutable_datetime',
             'canceled_at' => 'immutable_datetime',

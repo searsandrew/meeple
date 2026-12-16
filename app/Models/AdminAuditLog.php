@@ -23,6 +23,10 @@ class AdminAuditLog extends Model
     public function label(): string
     {
         return match ($this->action) {
+            'game_night_unlock' => __('Game-night game editing unlocked'),
+            'game_night_relock' => __('Game-night game editing locked'),
+            'game_night_remove' => __('Game night removed'),
+            'game_night_games_changed' => __('Planned games changed under admin override'),
             'import_reset' => __('Collection import reset'),
             'import_retry' => __('Collection import retried'),
             'support_status_changed' => __('Support request status changed'),
