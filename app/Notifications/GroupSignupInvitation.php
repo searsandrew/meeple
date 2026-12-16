@@ -46,7 +46,7 @@ class GroupSignupInvitation extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $deadline = GroupJoinInvitation::query()->findOrFail($this->invitationId)->expires_at->utc()->format('M j, Y · g:i A').' UTC';
+        $deadline = GroupJoinInvitation::query()->findOrFail($this->invitationId)->expires_at->utc()->format('M j, Y · g:i A T');
 
         return (new MailMessage)
             ->subject(__('You’re invited to :group on Meeple', ['group' => $this->groupName]))

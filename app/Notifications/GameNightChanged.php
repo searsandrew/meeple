@@ -58,7 +58,7 @@ class GameNightChanged extends Notification implements ShouldQueue
         $message = (new MailMessage)->subject($this->canceled ? __('Game night dates canceled') : __('Game night details changed'))
             ->line($this->canceled ? __('The host canceled the following game night dates:') : __('The host updated the following game night dates. Please check the current details:'));
         foreach ($events as $event) {
-            $message->line(__(':title — :when', ['title' => $event->title, 'when' => $event->starts_at->setTimezone($event->timezone)->format('D, M j, Y · g:i A').' '.$event->timezone]));
+            $message->line(__(':title — :when', ['title' => $event->title, 'when' => $event->starts_at->setTimezone($event->timezone)->format('D, M j, Y · g:i A T').' '.$event->timezone]));
             if (! $this->canceled) {
                 $message->line(__('Where: :location', ['location' => $event->location]));
                 if ($event->gameNames()) {

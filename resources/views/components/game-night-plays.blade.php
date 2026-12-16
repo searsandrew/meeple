@@ -209,7 +209,7 @@ new class extends Component {
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <flux:heading class="break-words">{{ $play->game_name }}</flux:heading>
-                    <flux:text>{{ $play->played_at->setTimezone($this->gameNight->timezone)->format('M j, Y · g:i A') }} · {{ $this->gameNight->timezone }}</flux:text>
+                    <flux:text>{{ $play->played_at->setTimezone($this->gameNight->timezone)->format('M j, Y · g:i A T') }} · {{ $this->gameNight->timezone }}</flux:text>
                     <flux:badge size="sm">{{ $play->outcome->label() }}</flux:badge>
                 </div>
                 @if ($play->scorecard)

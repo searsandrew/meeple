@@ -64,7 +64,7 @@ new #[Title('Private support')] class extends Component {
                     <flux:heading>{{ $request->subject }}</flux:heading>
                     <flux:badge>{{ $request->status->label() }}</flux:badge>
                 </div>
-                <flux:text>{{ $request->created_at->format('M j, Y g:i A') }}</flux:text>
+                <flux:text>{{ $request->created_at->utc()->format('M j, Y g:i A T') }}</flux:text>
                 <p class="whitespace-pre-wrap break-words text-sm text-zinc-700 dark:text-zinc-200">{{ $request->message }}</p>
             </flux:card>
         @empty

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\GameNightCalendarController;
+use App\Http\Controllers\GroupCoverController;
 use App\Http\Controllers\GroupJoinInvitationController;
 use App\Http\Controllers\UserAvatarController;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +32,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::livewire('groups', 'pages::groups.index')->name('groups.index');
     Route::livewire('groups/{group}/stats', 'pages::groups.stats')->name('groups.stats');
+    Route::get('groups/{group}/cover', GroupCoverController::class)->name('groups.cover');
     Route::livewire('groups/{group}', 'pages::groups.show')->name('groups.show');
 
     Route::livewire('game-nights', 'pages::game-nights.index')->name('game-nights.index');

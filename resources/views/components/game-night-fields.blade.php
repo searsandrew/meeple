@@ -1,4 +1,4 @@
-@props(['future' => false, 'groupId', 'gameNightId' => null])
+@props(['future' => false, 'groupId', 'gameNightId' => null, 'timezone' => 'America/Chicago'])
 
 <div class="space-y-5">
     <flux:input wire:model="form.title" :label="__('Game night title')" placeholder="{{ __('Third Saturday games') }}" maxlength="150" required />
@@ -18,11 +18,11 @@
     @endunless
 
     <div class="grid gap-5 sm:grid-cols-2">
-        <flux:time-picker wire:model="form.startTime" :label="__('Start time')" />
-        <flux:time-picker wire:model="form.endTime" :label="__('End time')" />
+        <flux:time-picker wire:model="form.startTime" :label="__('Start time (:timezone)', ['timezone' => $timezone])" />
+        <flux:time-picker wire:model="form.endTime" :label="__('End time (:timezone)', ['timezone' => $timezone])" />
     </div>
     <flux:checkbox wire:model="form.endsNextDay" :label="__('Ends the next day')" />
-    <flux:select wire:model="form.timezone" :label="__('Event timezone')" variant="listbox" searchable>
+    <flux:select wire:model.live="form.timezone" :label="__('Event timezone')" variant="listbox" searchable>
         @foreach (DateTimeZone::listIdentifiers() as $timezone)
             <flux:select.option :value="$timezone" wire:key="timezone-{{ $timezone }}">{{ str_replace('_', ' ', $timezone) }}</flux:select.option>
         @endforeach

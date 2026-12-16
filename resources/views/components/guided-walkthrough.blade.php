@@ -235,7 +235,7 @@ new class extends Component {
                             @php($summary = app(BrowseGameNights::class)->summary($night, auth()->user()))
                             <div class="space-y-3 rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700" wire:key="tour-night-{{ $night->id }}">
                                 <flux:heading level="3" class="break-words">{{ $night->title }}</flux:heading>
-                                <flux:text size="sm">{{ $night->starts_at->setTimezone($night->timezone)->format('D, M j · g:i A') }} {{ $night->timezone }}</flux:text>
+                                <flux:text size="sm">{{ $night->starts_at->setTimezone($night->timezone)->format('D, M j · g:i A T') }} {{ $night->timezone }}</flux:text>
                                 <div class="flex flex-wrap gap-2"><flux:badge size="sm">{{ $summary['availability'] }}</flux:badge><flux:badge size="sm">{{ $summary['rsvp'] }}</flux:badge></div>
                                 @if ($summary['rsvp'] === RsvpStatus::Going->label())<flux:text size="sm">{{ __('Your seat is already reserved. You can review the plan or release your seat on the event page.') }}</flux:text>
                                 @elseif ($summary['rsvp'] === RsvpStatus::Waitlisted->label())<flux:text size="sm">{{ __('You’re on the waitlist. Watch for a seat-offer email; you still need to accept when one arrives.') }}</flux:text>

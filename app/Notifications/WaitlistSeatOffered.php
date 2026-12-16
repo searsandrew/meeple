@@ -47,10 +47,10 @@ class WaitlistSeatOffered extends Notification implements ShouldQueue
 
         return (new MailMessage)->subject(__('A game night seat is available for you'))
             ->line(__('A seat is being held for you at :title.', ['title' => $event->title]))
-            ->line(__('When: :when', ['when' => $event->starts_at->setTimezone($event->timezone)->format('D, M j, Y · g:i A').' '.$event->timezone]))
+            ->line(__('When: :when', ['when' => $event->starts_at->setTimezone($event->timezone)->format('D, M j, Y · g:i A T').' '.$event->timezone]))
             ->line(__('Where: :location', ['location' => $event->location]))
             ->line(__('Accept by :deadline, or the seat will be offered to the next person.', [
-                'deadline' => $invitation->offer_expires_at?->setTimezone($event->timezone)->format('M j, Y · g:i A').' '.$event->timezone,
+                'deadline' => $invitation->offer_expires_at?->setTimezone($event->timezone)->format('M j, Y · g:i A T').' '.$event->timezone,
             ]))
             ->action(__('Accept or decline your seat'), route('game-nights.show', $event))
             ->line(__('Opening this email does not accept the offer. Sign in and confirm on the event page.'))

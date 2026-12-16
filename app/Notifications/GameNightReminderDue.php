@@ -51,7 +51,7 @@ class GameNightReminderDue extends Notification implements ShouldQueue
 
         return (new MailMessage)->subject(__('Your game night is coming up'))
             ->line(__(':title starts within the next 24 hours.', ['title' => $event->title]))
-            ->line(__('When: :when', ['when' => $event->starts_at->setTimezone($event->timezone)->format('l, M j, Y · g:i A').' '.$event->timezone]))
+            ->line(__('When: :when', ['when' => $event->starts_at->setTimezone($event->timezone)->format('l, M j, Y · g:i A T').' '.$event->timezone]))
             ->line(__('Where: :location', ['location' => $event->location]))
             ->line(__('Hosted by :host', ['host' => $event->host->name]))
             ->action(__('View game night'), route('game-nights.show', $event))

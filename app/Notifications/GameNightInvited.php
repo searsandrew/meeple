@@ -57,7 +57,7 @@ class GameNightInvited extends Notification implements ShouldQueue
             $event = $invitation->gameNight;
             $message->line(__(':title on :date, hosted by :host.', [
                 'title' => $event->title,
-                'date' => $event->starts_at->setTimezone($event->timezone)->format('M j, Y · g:i A').' '.$event->timezone,
+                'date' => $event->starts_at->setTimezone($event->timezone)->format('M j, Y · g:i A T').' '.$event->timezone,
                 'host' => $event->host->name,
             ]));
             $message->line(__('Where: :location', ['location' => $event->location]));

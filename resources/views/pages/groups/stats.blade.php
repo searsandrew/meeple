@@ -161,7 +161,7 @@ new #[Title('Group stats')] class extends Component {
         @forelse ($this->results as $play)
             <div wire:key="stats-result-{{ $play->id }}" class="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
                 <flux:heading class="break-words">{{ $play->game_name }}</flux:heading>
-                <flux:text>{{ $play->played_at->utc()->format('M j, Y · g:i A') }} UTC · {{ $play->outcome->label() }}</flux:text>
+                <flux:text>{{ $play->played_at->utc()->format('M j, Y · g:i A T') }} · {{ $play->outcome->label() }}</flux:text>
                 @foreach ($play->participants as $participant)
                     <flux:text wire:key="stats-participant-{{ $participant->id }}" class="break-words">{{ $participant->user?->name ?? __('Deleted player') }} · {{ $participant->score ?? __('No score') }} @if ($play->outcome === \App\Models\PlayOutcome::Competitive && $participant->is_winner) · {{ __('Winner') }} @endif</flux:text>
                 @endforeach

@@ -86,7 +86,7 @@ new #[Title('Game night')] class extends Component {
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-3"><flux:heading level="2">{{ __('When') }}</flux:heading><flux:button size="sm" :href="route('game-nights.calendar', $this->gameNight)" class="sm:hidden!" :aria-label="__('Save to calendar')">{{ __('Calendar') }}</flux:button></div>
                     <p class="text-base font-medium text-zinc-900 dark:text-white">{{ $this->gameNight->starts_at->setTimezone($this->gameNight->timezone)->format('l, F j, Y') }}</p>
-                    <flux:text>{{ $this->gameNight->starts_at->setTimezone($this->gameNight->timezone)->format('g:i A') }} – {{ $this->gameNight->ends_at->setTimezone($this->gameNight->timezone)->format($this->gameNight->starts_at->setTimezone($this->gameNight->timezone)->isSameDay($this->gameNight->ends_at->setTimezone($this->gameNight->timezone)) ? 'g:i A' : 'D, M j · g:i A') }}</flux:text>
+                    <flux:text>{{ $this->gameNight->starts_at->setTimezone($this->gameNight->timezone)->format('g:i A T') }} – {{ $this->gameNight->ends_at->setTimezone($this->gameNight->timezone)->format($this->gameNight->starts_at->setTimezone($this->gameNight->timezone)->isSameDay($this->gameNight->ends_at->setTimezone($this->gameNight->timezone)) ? 'g:i A T' : 'D, M j · g:i A T') }}</flux:text>
                     <flux:text size="sm">{{ $this->gameNight->timezone }}</flux:text>
                 </div>
                 <div class="space-y-2">
@@ -172,7 +172,7 @@ new #[Title('Game night')] class extends Component {
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ($this->seriesDates as $occurrence)
                     <div wire:key="series-date-{{ $occurrence->id }}" class="flex flex-wrap items-center gap-2">
-                        <flux:link :href="route('game-nights.show', $occurrence)" wire:navigate>{{ $occurrence->starts_at->setTimezone($occurrence->timezone)->format('M j, Y · g:i A') }}</flux:link>
+                        <flux:link :href="route('game-nights.show', $occurrence)" wire:navigate>{{ $occurrence->starts_at->setTimezone($occurrence->timezone)->format('M j, Y · g:i A T') }}</flux:link>
                         @if ($occurrence->canceled_at)
                             <flux:badge size="sm" color="red">{{ __('Canceled') }}</flux:badge>
                         @elseif ($occurrence->is_exception)

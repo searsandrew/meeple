@@ -17,9 +17,14 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Livewire\WithFileUploads;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use App\Actions\ManageGroupCover;
 
 new #[Title('Gaming group')] class extends Component {
-    use WithPagination;
+    use WithPagination, WithFileUploads;
+
+    public ?TemporaryUploadedFile $coverUpload = null;
 
     #[Locked]
     public int $groupId;
@@ -65,6 +70,30 @@ new #[Title('Gaming group')] class extends Component {
         Flux::toast(variant: 'success', text: __('Group updated.'));
     }
 
+    public function updatedCoverUpload(): void
+    {
+        $this->authorize('update', $this->group);
+        $this->validate(['coverUpload' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096']]);
+    }
+
+    public function saveGroupCover(ManageGroupCover $covers): void
+    {
+        $this->authorize('update', $this->group);
+        $this->validate(['coverUpload' => ['required', 'file']]);
+        $covers->save($this->group, Auth::user(), $this->coverUpload);
+        $this->reset('coverUpload');
+        unset($this->group);
+        Flux::toast(variant: 'success', text: __('Group cover saved.'));
+    }
+
+    public function removeGroupCover(ManageGroupCover $covers): void
+    {
+        $covers->remove($this->group, Auth::user());
+        $this->reset('coverUpload');
+        unset($this->group);
+        Flux::toast(text: __('Group cover removed.'));
+    }
+
     /** @return \Illuminate\Contracts\Pagination\LengthAwarePaginator<int, GameNight> */
     #[Computed]
     public function upcomingNights(): \Illuminate\Contracts\Pagination\LengthAwarePaginator
@@ -82,7 +111,7 @@ new #[Title('Gaming group')] class extends Component {
         $this->authorize('update', $this->group);
         $search = mb_substr(trim($this->friendSearch), 0, 100);
 
-        return Auth::user()->friends()->select(['users.id', 'users.name', 'users.player_code'])->whereNotNull('email_verified_at')
+        return Auth::user()->friends()->select(['users.id', 'users.name', 'users.player_code', 'users.avatar_revision'])->whereNotNull('email_verified_at')
             ->whereDoesntHave('groupMemberships', fn ($query) => $query->where('group_id', $this->groupId))
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('player_code', strtoupper(ltrim($search, '#')))))
             ->orderBy('name')->orderBy('id')->limit(50)->get();
@@ -190,6 +219,7 @@ new #[Title('Gaming group')] class extends Component {
     <flux:link :href="route('groups.index')" wire:navigate class="self-start">{{ __('← All groups') }}</flux:link>
     @if (session('group-joined'))<flux:callout variant="success" role="status"><flux:callout.heading>{{ __('You’re in! Welcome to the group.') }}</flux:callout.heading><flux:callout.text>{{ __('Your membership is active. Choose a night below, then reserve a seat or join its waitlist. Joining the group has not reserved a seat.') }} <flux:link href="#group-game-nights">{{ __('Find a game night') }}</flux:link></flux:callout.text></flux:callout>@endif
     @if ($inviteFeedback !== '')<flux:callout variant="success" role="status"><flux:callout.text>{{ $inviteFeedback }}</flux:callout.text></flux:callout>@endif
+    @if ($this->group->cover_path)<x-group-cover :group="$this->group" class="aspect-[3/1]! rounded-2xl" />@endif
     <div class="flex flex-col items-start justify-between gap-4 sm:flex-row">
         <div class="min-w-0 flex-1 space-y-3">
             <p class="text-xs font-semibold tracking-widest text-accent-content">{{ __('YOUR GAMING CIRCLE') }}</p>
@@ -211,7 +241,7 @@ new #[Title('Gaming group')] class extends Component {
                 @php($summary = app(BrowseGameNights::class)->summary($night, auth()->user()))
                 <flux:card wire:key="group-night-{{ $night->id }}" class="flex min-w-0 flex-col gap-3 rounded-2xl!">
                     <flux:heading level="3" class="break-words">{{ $night->title }}</flux:heading>
-                    <flux:text>{{ $night->starts_at->setTimezone($night->timezone)->format('D, M j, Y · g:i A') }} <span class="text-xs">{{ $night->timezone }}</span></flux:text>
+                    <flux:text>{{ $night->starts_at->setTimezone($night->timezone)->format('D, M j, Y · g:i A T') }} <span class="text-xs">{{ $night->timezone }}</span></flux:text>
                     <flux:text class="break-words">{{ $night->location }}</flux:text>
                     <div class="flex flex-wrap gap-2"><flux:badge size="sm" :color="$summary['availableSeats'] > 0 ? 'teal' : 'amber'">{{ $summary['availability'] }}</flux:badge><flux:badge size="sm">{{ $summary['rsvp'] }}</flux:badge></div>
                     <flux:button :href="route('game-nights.show', $night)" wire:navigate class="mt-auto min-h-11 w-full" :aria-label="__('View :title and RSVP', ['title' => $night->title])">{{ __('View night & RSVP') }}</flux:button>
@@ -313,6 +343,15 @@ new #[Title('Gaming group')] class extends Component {
                         <flux:textarea wire:model="description" :label="__('Description (optional)')" rows="3" maxlength="2000" />
                         <flux:button type="submit" class="min-h-11 w-full">{{ __('Save changes') }}</flux:button>
                     </form>
+            <flux:separator />
+            <form wire:submit="saveGroupCover" class="space-y-4">
+                <div><flux:heading level="2">{{ __('Group cover') }}</flux:heading><flux:text size="sm" class="mt-1">{{ __('JPG, PNG, or WebP, up to 5 MB and 4096 × 4096 pixels. Center-cropped to a wide cover. Avoid text near the edges.') }}</flux:text></div>
+                @if ($coverUpload && ! $errors->has('coverUpload'))<img src="{{ $coverUpload->temporaryUrl() }}" alt="{{ __('New group cover preview') }}" class="aspect-video w-full rounded-xl object-cover" />@else<x-group-cover :group="$this->group" class="rounded-xl" />@endif
+                <flux:input type="file" wire:model="coverUpload" :label="__('Choose group image')" accept="image/jpeg,image/png,image/webp" />
+                <flux:error name="coverUpload" />
+                <p wire:loading wire:target="coverUpload" role="status" class="text-sm text-accent-content">{{ __('Uploading image…') }}</p>
+                <div class="flex flex-wrap gap-2"><flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="coverUpload,saveGroupCover">{{ __('Save cover') }}</flux:button>@if ($this->group->cover_path)<flux:button type="button" wire:click="removeGroupCover" wire:confirm="{{ __('Remove this group cover?') }}">{{ __('Remove cover') }}</flux:button>@endif</div>
+            </form>
         </flux:modal>
     @endcan
 </section>
