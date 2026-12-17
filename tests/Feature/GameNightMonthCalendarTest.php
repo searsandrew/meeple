@@ -235,3 +235,18 @@ test('agenda includes escaped locations and keeps the selected group when cleari
     $page->call('showMonth')->assertSet('selectedDate', null)->assertSet('groupFilter', (string) $night->group_id)
         ->assertSee('&lt;script&gt;location()', false)->assertDontSee('<script>location()</script>', false);
 });
+
+test('agenda cards show confirmed attendee photos and at most three planned games', function () {
+    $night = calendarNight(['games' => "Cascadia\nWingspan\nAgricola\nHidden fourth game"]);
+    $going = calendarInvitation($night, RsvpStatus::Going, User::factory()->create(['name' => 'Confirmed Player']));
+    calendarInvitation($night, RsvpStatus::Offered, User::factory()->create(['name' => 'Offered Player']));
+    calendarInvitation($night, RsvpStatus::Waitlisted, User::factory()->create(['name' => 'Waitlisted Player']));
+
+    Livewire::actingAs($night->host)->test('pages::game-nights.index')
+        ->assertSee('Who’s coming')
+        ->assertSee($going->name)
+        ->assertDontSee('Offered Player')
+        ->assertDontSee('Waitlisted Player')
+        ->assertSee('Cascadia')->assertSee('Wingspan')->assertSee('Agricola')
+        ->assertDontSee('Hidden fourth game')->assertSee('+1 more');
+});

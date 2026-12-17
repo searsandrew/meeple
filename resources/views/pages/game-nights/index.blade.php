@@ -3,6 +3,7 @@
 use App\Actions\BrowseGameNights;
 use App\Models\GameNight;
 use App\Models\Group;
+use App\Models\RsvpStatus;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -148,7 +149,13 @@ new #[Title('Game nights')] class extends Component {
             $query->where('starts_at', '>=', $this->monthStart->utc())->where('starts_at', '<', $this->monthStart->addMonth()->utc());
         }
 
-        return $query->orderBy('starts_at')->orderBy('id')->paginate(12);
+        $nights = $query->orderBy('starts_at')->orderBy('id')->paginate(12);
+        $nights->getCollection()->load([
+            'selectedGames',
+            'invitations' => fn ($query) => $query->where(fn ($query) => $query->where('status', RsvpStatus::Going)->orWhere('user_id', Auth::id()))->with('user:id,name,player_code,avatar_revision'),
+        ]);
+
+        return $nights;
     }
 
     #[Computed]
@@ -354,12 +361,15 @@ new #[Title('Game nights')] class extends Component {
             @forelse ($this->gameNights as $gameNight)
                 @php
                     $summary = $this->summaries[$gameNight->id];
+                    $attendees = collect([$gameNight->host])->merge($gameNight->invitations->where('status', RsvpStatus::Going)->pluck('user'))->filter()->unique('id');
+                    $plannedGames = collect(preg_split('/\R/u', $gameNight->gameNames()))->map(fn ($name) => trim($name))->filter()->unique()->values();
                     $localStart = $gameNight->starts_at->setTimezone($calendarTimezone);
                     $canJoinOpen = $gameNight->open_to_group && $summary['rsvp'] === __('Can RSVP');
                     $needsReply = in_array($summary['rsvp'], [__('Invited'), __('Seat offered')]) && !$gameNight->canceled_at && $gameNight->starts_at->isFuture();
                 @endphp
                 <article wire:key="night-{{ $gameNight->id }}" @class(['rounded-2xl border bg-white p-4 sm:p-5 dark:bg-zinc-900', 'border-coral/60' => $needsReply, 'border-zinc-200 dark:border-zinc-700' => !$needsReply])>
-                    <div class="flex items-start gap-3 sm:gap-5">
+                    <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <div class="flex min-w-0 items-start gap-3 sm:gap-5">
                         <div class="flex w-14 shrink-0 flex-col items-center rounded-xl bg-amber-100 py-2 text-amber-950 dark:bg-amber-950 dark:text-amber-200" aria-hidden="true">
                             <span class="text-xs font-semibold uppercase">{{ $localStart->format('M') }}</span>
                             <span class="text-2xl font-semibold leading-tight">{{ $localStart->format('j') }}</span>
@@ -372,6 +382,28 @@ new #[Title('Game nights')] class extends Component {
                             <p class="break-words text-sm text-zinc-600 dark:text-zinc-400">{{ $gameNight->location }}</p>
                             <p class="break-words text-xs text-zinc-500 dark:text-zinc-400">{{ __('Hosted by :name', ['name' => $gameNight->host->name]) }}</p>
                         </div>
+                    </div>
+                    <section class="min-w-0 space-y-3" aria-label="{{ __('Who’s coming') }}">
+                        <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Who’s coming') }} · {{ $attendees->count() }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($attendees as $attendee)
+                                <x-player-avatar :user="$attendee" size="sm" :title="$attendee->name" :aria-label="$attendee->name" wire:key="night-{{ $gameNight->id }}-attendee-{{ $attendee->id }}" />
+                            @endforeach
+                        </div>
+                    </section>
+                    <section class="min-w-0 space-y-3" aria-label="{{ __('Games being played') }}">
+                        <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Games being played') }}</p>
+                        <ul class="space-y-1.5 text-sm font-medium">
+                            @forelse ($plannedGames->take(3) as $gameName)
+                                <li class="break-words" wire:key="night-{{ $gameNight->id }}-game-{{ $loop->index }}">{{ $gameName }}</li>
+                            @empty
+                                <li class="font-normal text-zinc-500 dark:text-zinc-400">{{ __('Games to be decided') }}</li>
+                            @endforelse
+                        </ul>
+                        @if ($plannedGames->count() > 3)
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('+:count more', ['count' => $plannedGames->count() - 3]) }}</p>
+                        @endif
+                    </section>
                     </div>
                     <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800">
                         <div class="flex flex-wrap gap-2">
