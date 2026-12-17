@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Game;
 use App\Models\GameNight;
 use App\Models\Group;
 use App\Models\GroupMembership;
@@ -238,6 +239,8 @@ test('agenda includes escaped locations and keeps the selected group when cleari
 
 test('agenda cards show confirmed attendee photos and at most three planned games', function () {
     $night = calendarNight(['games' => "Cascadia\nWingspan\nAgricola\nHidden fourth game"]);
+    $game = Game::factory()->create(['name' => 'Cascadia', 'thumbnail_url' => 'https://example.test/cascadia.jpg']);
+    $night->selectedGames()->attach($game);
     $going = calendarInvitation($night, RsvpStatus::Going, User::factory()->create(['name' => 'Confirmed Player']));
     calendarInvitation($night, RsvpStatus::Offered, User::factory()->create(['name' => 'Offered Player']));
     calendarInvitation($night, RsvpStatus::Waitlisted, User::factory()->create(['name' => 'Waitlisted Player']));
@@ -247,6 +250,8 @@ test('agenda cards show confirmed attendee photos and at most three planned game
         ->assertSee($going->name)
         ->assertDontSee('Offered Player')
         ->assertDontSee('Waitlisted Player')
+        ->assertSee('https://example.test/cascadia.jpg', false)
+        ->assertSee('No box art available for Wingspan')
         ->assertSee('Cascadia')->assertSee('Wingspan')->assertSee('Agricola')
         ->assertDontSee('Hidden fourth game')->assertSee('+1 more');
 });

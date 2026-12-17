@@ -393,11 +393,14 @@ new #[Title('Game nights')] class extends Component {
                     </section>
                     <section class="min-w-0 space-y-3" aria-label="{{ __('Games being played') }}">
                         <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400">{{ __('Games being played') }}</p>
-                        <ul class="space-y-1.5 text-sm font-medium">
+                        <ul class="grid grid-cols-3 gap-2 text-xs font-medium">
                             @forelse ($plannedGames->take(3) as $gameName)
-                                <li class="break-words" wire:key="night-{{ $gameNight->id }}-game-{{ $loop->index }}">{{ $gameName }}</li>
+                                <li class="min-w-0 space-y-1.5" wire:key="night-{{ $gameNight->id }}-game-{{ $loop->index }}">
+                                    <x-game-box-art :name="$gameName" :src="$gameNight->selectedGames->firstWhere('name', $gameName)?->thumbnail_url" :title="$gameName" />
+                                    <p class="break-words text-center">{{ $gameName }}</p>
+                                </li>
                             @empty
-                                <li class="font-normal text-zinc-500 dark:text-zinc-400">{{ __('Games to be decided') }}</li>
+                                <li class="col-span-3 font-normal text-zinc-500 dark:text-zinc-400">{{ __('Games to be decided') }}</li>
                             @endforelse
                         </ul>
                         @if ($plannedGames->count() > 3)
